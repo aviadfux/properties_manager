@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
+import { useSignedIn, useSignOut } from "@/auth/session";
 import { listTodo } from "@/data/api";
 import { useI18n } from "@/i18n";
 import { Icon, type IconName } from "./icons";
+import { Logo } from "./Logo";
 import { SearchBox } from "./SearchBox";
 
 const NAV: { to: string; key: keyof ReturnType<typeof useI18n>["t"]["nav"]; icon: IconName }[] = [
@@ -52,12 +54,7 @@ function Brand() {
   const { t } = useI18n();
   return (
     <div className="flex items-center gap-2 px-3 py-4 text-white">
-      <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="#0f766e" />
-        <path d="M8 15.5 16 9l8 6.5V24H8z" fill="none" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
-        <circle cx="16" cy="17" r="1.6" fill="#f0ad3c" />
-        <path d="M16 18.6V22" stroke="#f0ad3c" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
+      <Logo />
       <span className="font-bold leading-tight">{t.appName}</span>
     </div>
   );
@@ -65,6 +62,8 @@ function Brand() {
 
 export function Layout() {
   const { t, locale, setLocale } = useI18n();
+  const me = useSignedIn();
+  const signOut = useSignOut();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
 
@@ -131,6 +130,12 @@ export function Layout() {
             className="rounded-md px-2 py-1 text-sm font-semibold text-brand-700 hover:bg-brand-50"
           >
             {t.language}
+          </button>
+          <span className="hidden max-w-40 truncate text-sm text-muted md:inline" title={me.email}>
+            {me.name}
+          </span>
+          <button type="button" onClick={() => signOut()} className="rounded-md px-2 py-1 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+            {t.auth.signOut}
           </button>
         </header>
 

@@ -15,8 +15,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
-OWNER_URL = os.environ.get("TEST_MIGRATION_DATABASE_URL", "postgresql+psycopg://pm_owner:pm_local_dev@localhost:5432/pm_test")
-APP_URL = os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://pm_app:pm_local_app@localhost:5432/pm_test")
+OWNER_URL = os.environ.get("TEST_MIGRATION_DATABASE_URL", "postgresql+psycopg://pm_owner:pm_local_dev@127.0.0.1:5432/pm_test")
+APP_URL = os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://pm_app:pm_local_app@127.0.0.1:5432/pm_test")
 
 # Set before the application is imported; never the development database or its keys.
 os.environ.update(

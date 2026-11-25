@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.auth import service
 from app.auth.deps import Ctx, get_db, session_ctx
 from app.config import get_settings
-from app.schemas import CodeIn, LoginIn, Me, TotpSetup
+from app.schemas import CodeIn, FirstRunIn, FirstRunStatus, LoginIn, Me, TotpSetup
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -28,7 +28,7 @@ def _me(ctx: Ctx) -> Me:
 
 
 @router.post("/login")
-def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)) -> Me:
+def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function")) -> Me:
     ip = request.client.host if request.client else "unknown"
     try:
         token, user, setup_required = service.login(db, email=body.email, password=body.password, code=body.code, ip=ip)
@@ -37,6 +37,37 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     _set_cookie(response, token)
     identity = service.identify(db, token)
     return Me(name=user.name, email=user.email, role=identity.role, organization_id=identity.organization_id, mfa_setup_required=setup_required)
+
+
+@router.get("/first-run")
+def first_run_status(db: Session = Depends(get_db, scope="function")) -> FirstRunStatus:
+    """Whether the screen should offer to register the first organization (only while the system is empty)."""
+    s = get_settings()
+    return FirstRunStatus(
+        available=service.first_run_available(db), code_required=s.first_run_code_required, password_min_length=s.password_min_length
+    )
+
+
+@router.post("/first-run")
+def first_run(body: FirstRunIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function")) -> Me:
+    """Creates the first organization and its managing director, and signs them in; 2FA is set up next."""
+    ip = request.client.host if request.client else "unknown"
+    try:
+        token, user = service.first_run(
+            db,
+            organization_name=body.organization_name,
+            language=body.language.value,
+            name=body.name,
+            email=body.email,
+            password=body.password,
+            setup_code=body.setup_code,
+            ip=ip,
+        )
+    except service.AuthError as e:
+        raise HTTPException(e.status, e.code) from None
+    _set_cookie(response, token)
+    identity = service.identify(db, token)
+    return Me(name=user.name, email=user.email, role=identity.role, organization_id=identity.organization_id, mfa_setup_required=True)
 
 
 @router.post("/logout", status_code=204)

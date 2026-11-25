@@ -9,3 +9,4 @@ Project memory for Claude Code, kept in the repo so work can continue on any mac
 - [Domain model decisions](domain-model-decisions.md) — customer=owner; tenant/property separate; issue links; dashboard shape
 - [No WhatsApp integration](no-whatsapp-integration.md) — WhatsApp = icon + one-click pre-filled wa.me chat, sent by hand
 - [Security first](security-first.md) — never send personal data to AI (incl. Claude); docs/SECURITY.md + data-security skill
+- [First-run registration](first-run-registration.md) — first org + manager from the browser only while empty; setup code on servers

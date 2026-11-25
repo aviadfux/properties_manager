@@ -44,6 +44,21 @@ class Me(Api):
     mfa_setup_required: bool
 
 
+class FirstRunStatus(Api):
+    available: bool  # the system is empty and registration from the browser is allowed
+    code_required: bool
+    password_min_length: int
+
+
+class FirstRunIn(Api):
+    organization_name: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=200)
+    email: EmailStr = Field(max_length=320)
+    password: str = Field(max_length=1024)
+    language: Language = Language.he
+    setup_code: str | None = Field(default=None, max_length=200)
+
+
 class TotpSetup(Api):
     secret: str
     uri: str

@@ -28,7 +28,13 @@ const contentSecurityPolicy = (): Plugin => ({
 export default defineConfig({
   plugins: [react(), tailwindcss(), contentSecurityPolicy()],
   resolve: { alias: { "@": "/src" } },
-  server: { port: 5174 },
+  server: {
+    port: 5174,
+    // The Python API (apps/api) runs next to the dev server; the browser sees one address, so the
+    // session cookie and the API's same-origin check work as they will in production.
+    // changeOrigin stays off: the API compares the browser's Origin with the Host it receives.
+    proxy: { "/api": { target: "http://127.0.0.1:8000", changeOrigin: false } },
+  },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],

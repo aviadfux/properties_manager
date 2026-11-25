@@ -83,7 +83,7 @@ Added after the first review: professionals (trades, service regions, where they
 *Exit*: the user clicks through all views and approves the screens and the data model.
 
 ### Phase 0 — Foundations (≈1–2 weeks)
-*Status*: `apps/api` exists — tables for organizations, users, customers, properties, ownerships, tenants and leases; row-level security; sign-in with 2FA, sessions, rate limiting; roles; audit log; encrypted ID numbers; tests and a CI job. Still open: connecting the manager app (sign-in screen, `src/data/api.ts`), phone layout pass and home-screen install, file storage, error monitoring, the staging deployment, the Python port of the redaction rules.
+*Status*: `apps/api` exists — tables for organizations, users, customers, properties, ownerships, tenants and leases; row-level security; sign-in with 2FA, sessions, rate limiting; roles; audit log; encrypted ID numbers; tests and a CI job. Since 2026-11-25 the manager app signs in through the API: first registration while the system is empty (setup code required on a server), sign-in with a one-time code, 2FA set-up with a QR code. Still open: the pages' data from the API (`src/data/api.ts`), phone layout pass and home-screen install, file storage, error monitoring, the staging deployment, the Python port of the redaction rules.
 
 Repo, CI, environments (local / staging / production), auth with 2FA, organizations and roles, RLS, i18n + RTL shell, audit log, file storage, error monitoring, deployment pipeline. Security baseline from [SECURITY.md](SECURITY.md): encryption of identifiers at rest, security headers, logs without personal data, the Python port of the redaction rules.
 *Exit*: a user logs in with 2FA in Hebrew or English; the cross-organization isolation test (§10 #15) passes.

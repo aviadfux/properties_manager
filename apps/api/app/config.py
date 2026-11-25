@@ -29,11 +29,20 @@ class Settings(BaseSettings):
     login_window_minutes: int = 15
 
     password_min_length: int = Field(default=12, ge=8)
+
+    # First-run registration from the browser (the first organization and its manager), while the system
+    # is empty. On a computer of your own it needs nothing more; on a server it also needs this code, so
+    # that whoever finds a fresh deployment first cannot take it over. Unset on a server = turned off.
+    first_run_code: str | None = None
     totp_issuer: str = "Property Manager"
 
     @property
     def is_local(self) -> bool:
         return self.environment in ("development", "test")
+
+    @property
+    def first_run_code_required(self) -> bool:
+        return not self.is_local
 
     @property
     def cookie_secure(self) -> bool:

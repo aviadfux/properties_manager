@@ -8,12 +8,14 @@ Rules:
 - A removed user is locked out on their very next request: every request re-checks the user and the membership.
 """
 
+import hmac
 import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app import audit
@@ -171,6 +173,55 @@ def logout(db: Session, identity: Identity) -> None:
 
 def revoke_all_sessions(db: Session, user_id: uuid.UUID) -> None:
     db.execute(update(AuthSession).where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None)).values(revoked_at=_now()))
+
+
+# ---------- first run: the first organization and its manager ----------
+
+
+def first_run_available(db: Session) -> bool:
+    """The system is empty, and registering from the browser is allowed here."""
+    s = get_settings()
+    if s.first_run_code_required and not s.first_run_code:
+        return False
+    return bool(db.scalar(text("SELECT is_first_run()")))
+
+
+def first_run(
+    db: Session, *, organization_name: str, language: str, name: str, email: str, password: str, setup_code: str | None, ip: str
+) -> tuple[str, User]:
+    """Creates the first organization and its managing director, and signs them in.
+
+    Returns (session token, user). 2FA is not set up yet: the session can only set it up.
+    Works only while there are no users and no organizations (checked again, under a lock, in the database).
+    """
+    s = get_settings()
+    keys = [crypto.blind_index(f"first-run-ip:{ip}")]
+    _check_throttle(db, keys)
+    if s.first_run_code_required:
+        if not s.first_run_code:
+            raise AuthError("first_run_disabled", status=403)
+        if not (setup_code and hmac.compare_digest(setup_code.encode(), s.first_run_code.encode())):
+            _record_failure(keys)
+            raise AuthError("invalid_setup_code", status=403)
+    if len(password) < s.password_min_length:
+        raise AuthError("password_too_short", status=422)
+
+    try:
+        org_id, user_id = db.execute(
+            text("SELECT * FROM create_first_organization(:org, :lang, :name, :email, :hash)"),
+            {"org": organization_name, "lang": language, "name": name, "email": email.strip().lower(), "hash": passwords.hash_password(password)},
+        ).one()
+    except DBAPIError as e:
+        if getattr(e.orig, "sqlstate", None) == "P0001":
+            raise AuthError("already_set_up", status=409) from None
+        raise
+
+    set_context(db, organization_id=org_id, user_id=user_id)
+    user = db.get(User, user_id)
+    assert user is not None  # noqa: S101 - created a moment ago in this transaction
+    token = _new_session(db, user, org_id, mfa_verified=False)
+    audit.record(db, organization_id=org_id, actor_user_id=user_id, action="auth.first_run")
+    return token, user
 
 
 # ---------- setting up 2FA ----------

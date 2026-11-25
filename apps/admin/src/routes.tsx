@@ -1,5 +1,6 @@
 // The app's pages by URL. Shared by main.tsx (browser router) and the tests (memory router).
 import type { RouteObject } from "react-router";
+import { AuthGate } from "@/auth/AuthGate";
 import { Layout } from "@/components/Layout";
 import { AgreementDetail, Agreements, ImportAgreement, NewAgreement } from "@/pages/Agreements";
 import { CustomerDetail, Customers } from "@/pages/Customers";
@@ -15,7 +16,12 @@ import { Todo } from "@/pages/Todo";
 
 export const routes: RouteObject[] = [
   {
-    element: <Layout />,
+    // Every page needs a signed-in user; AuthGate shows the sign-in screens until there is one.
+    element: (
+      <AuthGate>
+        <Layout />
+      </AuthGate>
+    ),
     children: [
       { path: "/", element: <Dashboard /> },
       { path: "/todo", element: <Todo /> },

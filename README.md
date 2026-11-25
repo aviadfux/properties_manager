@@ -33,7 +33,9 @@ npm run build   # static site in apps/web/out/
 
 ## Manager app (`apps/admin`)
 
-Dashboard, to-do list, customers, properties (nested: complex › building › units), tenants, issues, professionals, payment requests with reminders, management agreements (export to print / PDF / Word, import from an existing agreement to create the customer), and form templates. Until the Python API exists, data comes from `src/data/sample.ts` through `src/data/api.ts` — the only module that will change when the backend is connected.
+Dashboard, to-do list, customers, properties (nested: complex › building › units), tenants, issues, professionals, payment requests with reminders, management agreements (export to print / PDF / Word, import from an existing agreement to create the customer), and form templates. Signing in goes through the Python API (`src/auth/`): first registration while the system is empty, sign-in with password and one-time code, 2FA set-up. The pages' data still comes from `src/data/sample.ts` through `src/data/api.ts` — the only module that will change when the rest of the backend is connected.
+
+The dev server sends `/api` to the API at `127.0.0.1:8000`, so start the API first (below). Signing in needs it; without it the app says it cannot reach the server.
 
 ```bash
 cd apps/admin
@@ -47,7 +49,7 @@ npm run redact -- path/to/file.docx  # a copy without personal details, safe to 
 
 ## API (`apps/api`)
 
-Python (FastAPI, SQLAlchemy, Alembic) on PostgreSQL. The manager app is not connected to it yet.
+Python (FastAPI, SQLAlchemy, Alembic) on PostgreSQL. The manager app uses it for signing in.
 
 Needs [uv](https://docs.astral.sh/uv/) and a local PostgreSQL — the simplest is Docker Desktop:
 
@@ -57,11 +59,18 @@ docker compose up -d                      # PostgreSQL on this computer only
 uv sync                                   # Python and the libraries, into .venv/
 uv run python -m app.cli init-env         # .env with fresh keys (never committed)
 uv run python -m app.cli setup            # creates / updates the tables
-uv run python -m app.cli create-org "My Company"                 # prints the organization id
-uv run python -m app.cli create-user --org <id> --email me@example.com --name "My Name"
 uv run uvicorn app.main:app --reload      # http://localhost:8000/api/docs
 uv run pytest                             # tests, against a separate pm_test database
 ```
+
+**The first user:** open the manager app (`npm run dev` in `apps/admin`, http://localhost:5174). While the system is empty it offers a first registration: company name, your name, email and password; then you set up 2FA with an authenticator app on your phone. After that the registration is gone for good — further users are added by the manager (later) or from the command line:
+
+```bash
+uv run python -m app.cli create-org "My Company"                 # prints the organization id
+uv run python -m app.cli create-user --org <id> --email me@example.com --name "My Name"
+```
+
+On a server, first registration also needs `FIRST_RUN_CODE` set in the environment (see `.env.example`); without it, it is off and the command line is the way.
 
 Without Docker: install PostgreSQL 17, create a superuser `pm_owner` and a database `pm_dev`, and set the two URLs in `.env`.
 
