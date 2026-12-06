@@ -101,3 +101,13 @@ def test_audit_log_is_append_only(two_orgs):
     for statement in ("UPDATE audit_events SET action = 'x'", "DELETE FROM audit_events"):
         with pytest.raises(DBAPIError, match="permission denied"), org_transaction(a.organization_id) as db:
             db.execute(text(statement))
+
+
+def test_the_migrations_build_what_the_models_describe():
+    """Fails when a model changes without a migration (what `alembic check` does, in the test run)."""
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+
+    with owner_engine().connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn, opts={"compare_type": True}), Base.metadata)
+    assert diff == []

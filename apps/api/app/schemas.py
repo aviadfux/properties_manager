@@ -2,14 +2,26 @@
 
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, model_validator
 from pydantic.alias_generators import to_camel
 
-from app.db.models import Channel, CustomerStatus, Language, PartyKind, PropertyKind, Role
+from app.db.models import (
+    ActorType,
+    Channel,
+    CustomerStatus,
+    IssueCategory,
+    IssueEventKind,
+    IssueStatus,
+    Language,
+    PartyKind,
+    PropertyKind,
+    Role,
+    Urgency,
+)
 
 
 class Api(BaseModel):
@@ -184,6 +196,101 @@ class LeaseUpdate(Api):
     monthly_rent_minor: int | None = Field(default=None, ge=0, le=10**11)
 
 
+# ---------- inputs: issues, professionals, service areas ----------
+
+
+def _distinct[T](values: list[T]) -> list[T]:
+    return list(dict.fromkeys(values))
+
+
+City = Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class ActorRefIn(Api):
+    type: ActorType
+    id: uuid.UUID
+
+
+class IssueIn(Api):
+    property_id: uuid.UUID
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=10000)
+    category: IssueCategory
+    location: str | None = Field(default=None, max_length=200)
+    urgency: Urgency = Urgency.normal
+    reporter: ActorRefIn | None = None  # empty: the signed-in user
+    assignee_id: uuid.UUID | None = None
+    professional_id: uuid.UUID | None = None
+
+
+class IssueUpdate(Api):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=10000)
+    category: IssueCategory | None = None
+    location: str | None = Field(default=None, max_length=200)
+    urgency: Urgency | None = None  # verified by an employee (spec §7)
+
+
+class StatusIn(Api):
+    status: IssueStatus
+    resolution: str | None = Field(default=None, max_length=5000)  # required to close
+    actual_cost_minor: int | None = Field(default=None, ge=0, le=10**11)  # required to close; 0 = no cost
+    note: str | None = Field(default=None, max_length=5000)  # why, kept in the issue's history
+
+
+class NoteIn(Api):
+    body: str = Field(min_length=1, max_length=5000)
+    internal: bool = True  # internal notes are never shown to tenants
+
+
+class AssigneeIn(Api):
+    assignee_id: uuid.UUID | None  # null: nobody
+
+
+class ProfessionalChoiceIn(Api):
+    professional_id: uuid.UUID | None  # null: removes the professional
+
+
+class ProfessionalIn(Api):
+    kind: PartyKind
+    name: str = Field(min_length=1, max_length=200)
+    contact_name: str | None = Field(default=None, max_length=200)
+    tax_id: str | None = Field(default=None, max_length=20)
+    phone: Phone
+    email: EmailStr | None = None
+    trades: Annotated[list[IssueCategory], AfterValidator(_distinct)] = Field(default_factory=list, max_length=20)
+    service_area_ids: Annotated[list[uuid.UUID], AfterValidator(_distinct)] = Field(default_factory=list, max_length=50)
+    extra_cities: Annotated[list[City], AfterValidator(_distinct)] = Field(default_factory=list, max_length=100)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    active: bool = True
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class ProfessionalUpdate(Api):
+    kind: PartyKind | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    contact_name: str | None = Field(default=None, max_length=200)
+    tax_id: str | None = Field(default=None, max_length=20)
+    phone: Phone | None = None
+    email: EmailStr | None = None
+    trades: Annotated[list[IssueCategory], AfterValidator(_distinct)] | None = Field(default=None, max_length=20)
+    service_area_ids: Annotated[list[uuid.UUID], AfterValidator(_distinct)] | None = Field(default=None, max_length=50)
+    extra_cities: Annotated[list[City], AfterValidator(_distinct)] | None = Field(default=None, max_length=100)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    active: bool | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class ServiceAreaIn(Api):
+    name: str = Field(min_length=1, max_length=100)
+    cities: Annotated[list[City], AfterValidator(_distinct)] = Field(default_factory=list, max_length=500)
+
+
+class ServiceAreaUpdate(Api):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    cities: Annotated[list[City], AfterValidator(_distinct)] | None = Field(default=None, max_length=500)
+
+
 # ---------- outputs: records ----------
 
 
@@ -253,6 +360,39 @@ class LeaseOut(Api):
     currency: str
 
 
+class UserOut(Api):
+    """A member of the organization's team."""
+
+    id: uuid.UUID
+    name: str
+    email: str
+    role: Role
+    active: bool
+
+
+class ServiceAreaOut(Api):
+    id: uuid.UUID
+    name: str
+    cities: list[str]
+
+
+class ProfessionalOut(Api):
+    id: uuid.UUID
+    number: int
+    kind: PartyKind
+    name: str
+    contact_name: str | None
+    tax_id_masked: str | None
+    phone: str
+    email: str | None
+    trades: list[IssueCategory]
+    service_area_ids: list[uuid.UUID]
+    extra_cities: list[str]
+    rating: int | None
+    active: bool
+    notes: str | None
+
+
 # ---------- outputs: what the screens show (apps/admin/src/data/api.ts view types) ----------
 
 
@@ -284,6 +424,89 @@ class LeaseRow(LeaseOut):
     days_left: int
 
 
+class ActorSummary(Api):
+    type: ActorType
+    id: uuid.UUID
+    name: str
+
+
+class IssueRow(Api):
+    id: uuid.UUID
+    number: int
+    property_id: uuid.UUID
+    customer_id: uuid.UUID  # the managing customer when the issue was opened
+    reporter: ActorSummary
+    assignee_id: uuid.UUID | None
+    professional_id: uuid.UUID | None
+    title: str
+    description: str
+    category: IssueCategory
+    location: str | None
+    urgency: Urgency
+    status: IssueStatus
+    opened_at: datetime
+    closed_at: datetime | None
+    resolution: str | None
+    actual_cost_minor: int | None
+    property: PropertyOut
+    customer: CustomerOut
+    assignee: UserOut | None
+    professional: ProfessionalOut | None
+
+
+class ActorRef(Api):
+    type: ActorType
+    id: uuid.UUID
+
+
+class IssueEventOut(Api):
+    id: uuid.UUID
+    issue_id: uuid.UUID
+    kind: IssueEventKind
+    actor: ActorRef
+    actor_name: str
+    from_status: IssueStatus | None
+    to_status: IssueStatus | None
+    assignee_id: uuid.UUID | None
+    assignee_name: str | None
+    professional_id: uuid.UUID | None
+    professional_name: str | None
+    body: str | None
+    internal: bool
+    at: datetime
+
+
+class IssueDetail(Api):
+    issue: IssueRow
+    part_of: list[PropertyOut]  # outermost first
+    events: list[IssueEventOut]  # oldest first
+
+
+class CityJobs(Api):
+    city: str
+    jobs: int
+
+
+class ProfessionalRow(ProfessionalOut):
+    areas: list[ServiceAreaOut]
+    coverage: list[str]  # every city served: the regions' cities plus extra cities
+    working_now: list[CityJobs]  # where their open jobs are, busiest first
+    open_jobs: int
+    total_jobs: int
+
+
+class ProfessionalOption(ProfessionalRow):
+    matches_trade: bool
+    matches_area: bool
+    nearby_now: int
+
+
+class ProfessionalDetail(Api):
+    professional: ProfessionalRow
+    issues: list[IssueRow]  # newest first
+    total_cost_minor: int
+
+
 class OwnershipEvent(Api):
     kind: Literal["ownership"]
     date: date
@@ -308,8 +531,14 @@ class HistorySummary(Api):
     professionals: int
 
 
+class IssueHistoryEvent(Api):
+    kind: Literal["issue"]
+    date: date
+    issue: IssueRow
+
+
 class History(Api):
-    events: list[OwnershipEvent | LeaseEvent]  # newest first
+    events: list[OwnershipEvent | LeaseEvent | IssueHistoryEvent]  # newest first
     summary: HistorySummary
 
 
@@ -334,7 +563,7 @@ class CustomerDetail(Api):
     customer: CustomerOut
     properties: list[PropertyRow]
     tenants: list[TenantLease]
-    issues: list[dict]
+    issues: list[IssueRow]
     past_properties: list[PastProperty]
     history: History
 
@@ -344,7 +573,7 @@ class PropertyDetail(Api):
     part_of: list[PropertyOut]  # outermost first
     parts: list[PropertyRow]
     leases: list[LeaseRow]  # newest first
-    issues: list[dict]
+    issues: list[IssueRow]
     history: History
 
 
@@ -356,4 +585,4 @@ class TenantRow(TenantOut):
 class TenantDetail(Api):
     tenant: TenantOut
     leases: list[LeaseRow]
-    issues: list[dict]
+    issues: list[IssueRow]

@@ -32,7 +32,7 @@ def _values(data: dict) -> dict:
 
 @router.get("")
 def list_customers(ctx: Ctx = Depends(require(Permission.customers_read))) -> list[CustomerRow]:
-    return [views.customer_row(r) for r in views.load_portfolio(ctx.db).customer_rows()]
+    return [views.customer_row(r) for r in views.load_portfolio(ctx.db, ctx.organization_id).customer_rows()]
 
 
 @router.post("", status_code=201)
@@ -49,7 +49,8 @@ def create_customer(body: CustomerIn, ctx: Ctx = Depends(require(Permission.cust
 @router.get("/{customer_id}")
 def get_customer(customer_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.customers_read))) -> CustomerDetail:
     get_or_404(ctx, Customer, customer_id)
-    return views.customer_detail(views.load_portfolio(ctx.db).customer_detail(customer_id))
+    m = views.load(ctx.db, ctx.organization_id)
+    return views.customer_detail(m.portfolio.customer_detail(customer_id), m)
 
 
 @router.patch("/{customer_id}")

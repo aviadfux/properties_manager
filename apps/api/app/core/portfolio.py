@@ -17,10 +17,17 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from app.clock import TIMEZONE
+
 OPEN = lambda status: status not in ("closed", "cancelled")  # noqa: E731
 URGENT = ("emergency", "high")
 URGENCY_RANK = {"emergency": 0, "high": 1, "normal": 2, "low": 3}
 FAR_FUTURE = date(9999, 12, 31)
+
+
+def opened_on(issue: Any) -> date:
+    """The day an issue was opened, in the organization's time zone."""
+    return issue.opened_at.astimezone(TIMEZONE).date()
 
 
 def _current(row: Any, on: date) -> bool:
@@ -172,7 +179,7 @@ class Portfolio:
         ]
         events += [{"kind": "lease", "date": lease.start_date, "end_date": lease.end_date, "lease": self.lease_row(lease)} for lease in leases]
         if self.issue_row:
-            events += [{"kind": "issue", "date": i.opened_at.date(), "issue": self.issue_row(i)} for i in issues]
+            events += [{"kind": "issue", "date": opened_on(i), "issue": self.issue_row(i)} for i in issues]
         # Newest first; the sort is stable, so same-day events keep the order above (as in api.ts).
         events.sort(key=lambda e: e["date"], reverse=True)
         return {

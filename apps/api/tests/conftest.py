@@ -132,7 +132,7 @@ class Demo:
 
         self.organization_id, self.client = organization_id, client
         data = sample()
-        names = ("customers", "properties", "ownerships", "tenants", "leases")
+        names = ("customers", "properties", "ownerships", "tenants", "leases", "users", "serviceAreas", "professionals", "issues", "issueEvents")
         self._ids = {demo_id(organization_id, r["id"]): r["id"] for n in names for r in data[n]}
 
     def id(self, sample_id: str) -> str:
@@ -143,8 +143,8 @@ class Demo:
     def sid(self, value: str) -> str:
         return self._ids[uuid.UUID(value)]
 
-    def get(self, path: str):
-        r = self.client.get(path)
+    def get(self, path: str, params: dict | None = None):
+        r = self.client.get(path, params=params)
         assert r.status_code == 200, r.text
         return r.json()
 

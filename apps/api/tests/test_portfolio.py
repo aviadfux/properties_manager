@@ -1,4 +1,4 @@
-"""Customers, properties, owners over time, tenants and leases: the same rules as the screens'
+"""Customers, properties, owners over time, tenants and leases (with their issues): the same rules as the screens'
 data layer (apps/admin/src/data/api.test.ts), checked on the same demo data. All data is invented."""
 
 from sqlalchemy import text
@@ -57,21 +57,19 @@ def test_counts_everything_a_customer_owns_directly_or_as_part_of_a_whole(demo):
     assert c3["taxIdMasked"].endswith("3453") and "taxId" not in c3
 
 
-# ---------- history (api.test.ts "history"; issues join in stage 2) ----------
+# ---------- history (api.test.ts "history") ----------
 
 
-def test_a_propertys_history_has_its_leases_and_ownership_newest_first(demo):
+def test_a_propertys_history_has_its_ownership_leases_and_issues_newest_first(demo):
     history = demo.get(f"/api/properties/{demo.id('p1')}")["history"]
-    assert [e["kind"] for e in history["events"]] == ["lease", "lease", "ownership"]
+    assert [e["kind"] for e in history["events"]] == ["issue", "issue", "lease", "issue", "lease", "ownership"]
     dates = [e["date"] for e in history["events"]]
     assert sorted(dates, reverse=True) == dates
-    assert history["summary"] | {"issues": 3, "repairCostMinor": 425_000, "professionals": 1} == {
-        "leases": 2,
-        "tenants": 2,
-        "issues": 3,
-        "repairCostMinor": 425_000,
-        "professionals": 1,
-    }
+
+
+def test_history_sums_repair_costs_and_counts_tenants_and_professionals(demo):
+    summary = demo.get(f"/api/properties/{demo.id('p1')}")["history"]["summary"]
+    assert summary == {"leases": 2, "tenants": 2, "issues": 3, "repairCostMinor": 425_000, "professionals": 1}
 
 
 def test_a_buildings_history_includes_its_units(demo):

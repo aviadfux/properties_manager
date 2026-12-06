@@ -22,12 +22,13 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, OrgRow, Timestamps, enum_column, org_fk
@@ -75,6 +76,59 @@ class Role(enum.StrEnum):
     operations = "operations"
     finance = "finance"
     accountant = "accountant"
+
+
+class IssueCategory(enum.StrEnum):
+    """What kind of problem; also the trades a professional handles."""
+
+    plumbing = "plumbing"
+    electrical = "electrical"
+    hvac = "hvac"
+    structural = "structural"
+    appliances = "appliances"
+    pests = "pests"
+    locks = "locks"
+    elevator = "elevator"
+    cleaning = "cleaning"
+    other = "other"
+
+
+class Urgency(enum.StrEnum):
+    low = "low"
+    normal = "normal"
+    high = "high"
+    emergency = "emergency"
+
+
+class IssueStatus(enum.StrEnum):
+    """Spec §7, in order. Open = not closed or cancelled."""
+
+    new = "new"
+    under_review = "under_review"
+    awaiting_quote = "awaiting_quote"
+    awaiting_approval = "awaiting_approval"
+    approved = "approved"
+    scheduled = "scheduled"
+    in_progress = "in_progress"
+    awaiting_signoff = "awaiting_signoff"
+    closed = "closed"
+    cancelled = "cancelled"
+
+
+class ActorType(enum.StrEnum):
+    """Who reported an issue or did something on it."""
+
+    customer = "customer"
+    tenant = "tenant"
+    user = "user"
+
+
+class IssueEventKind(enum.StrEnum):
+    status = "status"
+    note = "note"
+    attachment = "attachment"
+    assignment = "assignment"
+    professional = "professional"
 
 
 # ---------- organizations and identity ----------
@@ -280,4 +334,133 @@ class Lease(OrgRow, Base):
             org_fk("tenant_id", "tenants"),
             CheckConstraint("end_date >= start_date", name="dates_in_order"),
             CheckConstraint("monthly_rent_minor >= 0", name="rent_not_negative"),
+        )
+
+
+# ---------- professionals and issues ----------
+
+TRADES_SQL = ", ".join(f"'{c.value}'" for c in IssueCategory)
+
+
+class ServiceArea(OrgRow, Base):
+    """A region the organization works in, made of cities. Editing it changes every professional who serves it."""
+
+    __tablename__ = "service_areas"
+
+    name: Mapped[str] = mapped_column(String(100))
+    cities: Mapped[list[str]] = mapped_column(ARRAY(String(100)), default=list)
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (UniqueConstraint("organization_id", "name"),)
+
+
+class Professional(OrgRow, Base):
+    """A plumber, electrician, contractor … who does work on issues (the spec's "vendor"). Never signs in."""
+
+    __tablename__ = "professionals"
+
+    number: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[PartyKind] = mapped_column(enum_column(PartyKind))
+    name: Mapped[str] = mapped_column(String(200))
+    contact_name: Mapped[str | None] = mapped_column(String(200))
+    tax_id: Mapped[str | None] = mapped_column(EncryptedString(255))
+    tax_id_index: Mapped[str | None] = mapped_column(String(64))
+    phone: Mapped[str] = mapped_column(String(20))
+    email: Mapped[str | None] = mapped_column(String(320))
+    trades: Mapped[list[str]] = mapped_column(ARRAY(String(32)), default=list)  # issue categories they handle
+    extra_cities: Mapped[list[str]] = mapped_column(ARRAY(String(100)), default=list)  # served outside their regions
+    rating: Mapped[int | None] = mapped_column(SmallInteger)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            UniqueConstraint("organization_id", "number"),
+            CheckConstraint("rating BETWEEN 1 AND 5", name="rating_range"),
+            CheckConstraint(f"trades <@ ARRAY[{TRADES_SQL}]::varchar[]", name="known_trades"),
+        )
+
+
+class ProfessionalServiceArea(OrgRow, Base):
+    """Which regions a professional serves."""
+
+    __tablename__ = "professional_service_areas"
+
+    professional_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    service_area_id: Mapped[uuid.UUID] = mapped_column(index=True)
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            org_fk("professional_id", "professionals", "fk_professional_service_areas_professional"),
+            org_fk("service_area_id", "service_areas", "fk_professional_service_areas_service_area"),
+            UniqueConstraint("professional_id", "service_area_id"),
+        )
+
+
+class Issue(OrgRow, Base):
+    """A service request about a property (spec §7)."""
+
+    __tablename__ = "issues"
+
+    number: Mapped[int] = mapped_column(Integer)
+    property_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    # The managing customer when the issue was opened: a later sale does not move old issues.
+    customer_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    reporter_type: Mapped[ActorType] = mapped_column(enum_column(ActorType, "reporter_type"))
+    reporter_id: Mapped[uuid.UUID] = mapped_column()  # a customer, tenant or user, by reporter_type
+    assignee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))  # the employee responsible
+    professional_id: Mapped[uuid.UUID | None] = mapped_column(index=True)  # who does the work
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[IssueCategory] = mapped_column(enum_column(IssueCategory))
+    location: Mapped[str | None] = mapped_column(String(200))  # where in the property
+    urgency: Mapped[Urgency] = mapped_column(enum_column(Urgency))
+    status: Mapped[IssueStatus] = mapped_column(enum_column(IssueStatus), default=IssueStatus.new)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolution: Mapped[str | None] = mapped_column(Text)
+    actual_cost_minor: Mapped[int | None] = mapped_column(BigInteger)  # agorot; 0 = "no cost"
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            UniqueConstraint("organization_id", "number"),
+            org_fk("property_id", "properties"),
+            org_fk("customer_id", "customers"),
+            org_fk("professional_id", "professionals"),
+            CheckConstraint("actual_cost_minor >= 0", name="cost_not_negative"),
+            # Spec §7: closing needs a resolution, a completion time and the actual cost (0 = no cost).
+            CheckConstraint(
+                "status <> 'closed' OR (closed_at IS NOT NULL AND resolution IS NOT NULL AND actual_cost_minor IS NOT NULL)",
+                name="closed_complete",
+            ),
+            CheckConstraint("(closed_at IS NULL) = (status NOT IN ('closed', 'cancelled'))", name="closed_at_when_done"),
+        )
+
+
+class IssueEvent(OrgRow, Base):
+    """Append-only history of an issue: the API may add and read, never change or delete."""
+
+    __tablename__ = "issue_events"
+
+    issue_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    kind: Mapped[IssueEventKind] = mapped_column(enum_column(IssueEventKind))
+    actor_type: Mapped[ActorType] = mapped_column(enum_column(ActorType, "actor_type"))
+    actor_id: Mapped[uuid.UUID] = mapped_column()
+    from_status: Mapped[IssueStatus | None] = mapped_column(enum_column(IssueStatus, "from_status"))
+    to_status: Mapped[IssueStatus | None] = mapped_column(enum_column(IssueStatus, "to_status"))
+    assignee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))  # assignment events; empty = unassigned
+    professional_id: Mapped[uuid.UUID | None] = mapped_column()  # professional events; empty = removed
+    body: Mapped[str | None] = mapped_column(Text)
+    internal: Mapped[bool] = mapped_column(Boolean, default=True)  # internal notes are never shown to tenants
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            org_fk("issue_id", "issues"),
+            org_fk("professional_id", "professionals"),
         )

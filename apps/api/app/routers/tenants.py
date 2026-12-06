@@ -24,7 +24,7 @@ def _values(data: dict) -> dict:
 
 @router.get("")
 def list_tenants(ctx: Ctx = Depends(require(Permission.tenants_read))) -> list[TenantRow]:
-    return [views.tenant_row(r) for r in views.load_portfolio(ctx.db).tenant_rows()]
+    return [views.tenant_row(r) for r in views.load_portfolio(ctx.db, ctx.organization_id).tenant_rows()]
 
 
 @router.post("", status_code=201)
@@ -39,7 +39,8 @@ def create_tenant(body: TenantIn, ctx: Ctx = Depends(require(Permission.tenants_
 @router.get("/{tenant_id}")
 def get_tenant(tenant_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.tenants_read))) -> TenantDetail:
     get_or_404(ctx, Tenant, tenant_id)
-    return views.tenant_detail(views.load_portfolio(ctx.db).tenant_detail(tenant_id))
+    m = views.load(ctx.db, ctx.organization_id)
+    return views.tenant_detail(m.portfolio.tenant_detail(tenant_id), m)
 
 
 @router.patch("/{tenant_id}")

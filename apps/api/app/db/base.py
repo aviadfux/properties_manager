@@ -42,20 +42,24 @@ class OrgRow(Timestamps):
         return ()
 
 
-def org_fk(column: str, table: str) -> ForeignKeyConstraint:
+def org_fk(column: str, table: str, name: str | None = None) -> ForeignKeyConstraint:
     """A link to a row of the *same organization*.
 
     The database checks links without row-level security, so a plain foreign key would accept the id
     of another organization's row. Pointing at (organization_id, id) makes that impossible.
     """
-    return ForeignKeyConstraint(["organization_id", column], [f"{table}.organization_id", f"{table}.id"])
+    # `name` when the generated one would pass PostgreSQL's 63-character limit.
+    return ForeignKeyConstraint(["organization_id", column], [f"{table}.organization_id", f"{table}.id"], name=name)
 
 
-def enum_column(values: type[enum.StrEnum]) -> Enum:
-    """Stored as text with a CHECK constraint: adding a value later is an ordinary migration."""
+def enum_column(values: type[enum.StrEnum], name: str | None = None) -> Enum:
+    """Stored as text with a CHECK constraint: adding a value later is an ordinary migration.
+
+    `name` is needed when a table has two columns of the same kind (from_status, to_status).
+    """
     return Enum(
         values,
-        name=values.__name__.lower(),  # names the CHECK constraint: ck_<table>_<name>
+        name=name or values.__name__.lower(),  # names the CHECK constraint: ck_<table>_<name>
         native_enum=False,
         create_constraint=True,
         values_callable=lambda e: [m.value for m in e],

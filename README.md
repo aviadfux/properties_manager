@@ -11,7 +11,7 @@ A management system for property management companies: clients and leads, proper
 | `docs/BUILD_PLAN.md` | Stack, architecture and phased build plan |
 | `apps/web/` | Public website (Next.js, static, Hebrew + English) |
 | `apps/admin/` | Manager app (React + Vite), currently on sample data |
-| `apps/api/` | Python API (FastAPI + PostgreSQL): sign-in with 2FA, organizations, customers, properties |
+| `apps/api/` | Python API (FastAPI + PostgreSQL): sign-in with 2FA, organizations, customers, properties, tenants and leases, issues and professionals |
 | `docs/DATA_MODEL.md` | Entities and relationships shared by the screens and the backend |
 | `docs/SECURITY.md` | Personal data, AI use, and the security rules for the code and the team |
 | `.claude/` | Claude Code settings for this repo: the `data-security` skill, and a block on reading real documents |

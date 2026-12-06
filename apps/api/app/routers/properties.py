@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/properties", tags=["properties"])
 @router.get("")
 def list_properties(ctx: Ctx = Depends(require(Permission.properties_read))) -> list[PropertyRow]:
     """Every property, parents before their parts, with owners, tenants and occupancy."""
-    return [views.property_row(r) for r in views.load_portfolio(ctx.db).property_list()]
+    return [views.property_row(r) for r in views.load_portfolio(ctx.db, ctx.organization_id).property_list()]
 
 
 @router.post("", status_code=201)
@@ -34,7 +34,8 @@ def create_property(body: PropertyIn, ctx: Ctx = Depends(require(Permission.prop
 @router.get("/{property_id}")
 def get_property(property_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.properties_read))) -> PropertyDetail:
     get_or_404(ctx, Property, property_id)
-    return views.property_detail(views.load_portfolio(ctx.db).property_detail(property_id))
+    m = views.load(ctx.db, ctx.organization_id)
+    return views.property_detail(m.portfolio.property_detail(property_id), m)
 
 
 @router.patch("/{property_id}")
@@ -47,7 +48,7 @@ def update_property(property_id: uuid.UUID, body: PropertyUpdate, ctx: Ctx = Dep
     if data.get("parent_id"):
         get_or_404(ctx, Property, data["parent_id"], "unknown_parent", 422)
         # Not inside itself: the new parent may not be the property or one of its parts.
-        if data["parent_id"] in views.load_portfolio(ctx.db).scope(prop.id):
+        if data["parent_id"] in views.load_portfolio(ctx.db, ctx.organization_id).scope(prop.id):
             raise HTTPException(422, "parent_cycle")
     changed = apply(prop, data)
     if changed:

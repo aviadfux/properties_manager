@@ -18,7 +18,7 @@ APP_ROLE = "pm_app"
 # No customer data, read at sign-in before the organization is known.
 IDENTITY_TABLES = {"users", "sessions", "login_attempts"}
 # The API may add and read, never change or delete.
-APPEND_ONLY_TABLES = {"audit_events"}
+APPEND_ONLY_TABLES = {"audit_events", "issue_events"}
 
 CURRENT_ORG = "NULLIF(current_setting('app.organization_id', true), '')::uuid"
 CURRENT_USER = "NULLIF(current_setting('app.user_id', true), '')::uuid"

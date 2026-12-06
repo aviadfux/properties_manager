@@ -150,18 +150,26 @@ A service request about a property (spec §7).
 
 Statuses (spec §7): `new` → `under_review` → `awaiting_quote` → `awaiting_approval` → `approved` → `scheduled` → `in_progress` → `awaiting_signoff` → `closed`; `cancelled` from any open status. Open = not `closed` / `cancelled`.
 
+Workflow rules (`apps/api/app/core/issues.py`):
+- Work may move forward, skip steps or go back between open statuses (a rejection returns the request for revision).
+- Only someone who may approve (the Managing Director) can move an issue from before approval (`new` … `awaiting_approval`) to `approved` or later, or close it with a cost above 0 without approval: every expense is approved (spec §7–8). Phase 4 replaces this with the approval record (approver, authority, amount, quote version).
+- `closed` needs `resolution` and `actual_cost_minor` (0 = no cost) and sets `closed_at`; `cancelled` also sets `closed_at`. A closed or cancelled issue can be reopened, only to `under_review`; `closed_at` is cleared.
+- The reporter is a customer or tenant of the organization, or a member of its team; the assignee is an active member; the professional is active.
+- Every status change, note, assignment and professional change adds an `IssueEvent`.
+
 ### IssueEvent
-Append-only history of an issue: status changes, notes, attachments, assignment changes.
+Append-only history of an issue: status changes, notes, attachments, assignment changes. The API's database role may add and read, never change or delete.
 
 | Field | Type | Notes |
 |---|---|---|
 | `issue_id` | FK Issue | |
 | `kind` | enum `status` \| `note` \| `attachment` \| `assignment` \| `professional` | |
 | `professional_id` | FK Professional? | For `professional` events; empty = removed |
+| `assignee_id` | FK User? | For `assignment` events; empty = unassigned |
 | `actor_type` / `actor_id` | | Who did it |
 | `from_status` / `to_status` | enum? | For `status` events |
 | `body` | text? | Note text |
-| `internal` | bool | Internal notes are never shown to tenants (spec §7) |
+| `internal` | bool | Internal notes are never shown to tenants (spec §7). Status changes are not internal |
 | `at` | timestamp | |
 
 ### Professional
