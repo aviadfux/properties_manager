@@ -7,6 +7,7 @@ All data here is invented.
 import os
 import time
 import uuid
+from datetime import date
 
 import pyotp
 import pytest
@@ -118,6 +119,47 @@ def make_person(clock):
         return Person(user, organization_id, secret, clock)
 
     return make
+
+
+class Demo:
+    """An organization filled with the demo data (app/demo/sample.json), signed in as its manager.
+
+    `id("p16")` is the database id of sample record p16; `sid(uuid)` goes back. Today is the sample's day.
+    """
+
+    def __init__(self, organization_id: uuid.UUID, client: TestClient):
+        from app.demo.seed import demo_id, sample
+
+        self.organization_id, self.client = organization_id, client
+        data = sample()
+        names = ("customers", "properties", "ownerships", "tenants", "leases")
+        self._ids = {demo_id(organization_id, r["id"]): r["id"] for n in names for r in data[n]}
+
+    def id(self, sample_id: str) -> str:
+        from app.demo.seed import demo_id
+
+        return str(demo_id(self.organization_id, sample_id))
+
+    def sid(self, value: str) -> str:
+        return self._ids[uuid.UUID(value)]
+
+    def get(self, path: str):
+        r = self.client.get(path)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+
+@pytest.fixture
+def demo(make_org, make_person, monkeypatch) -> Demo:
+    from app import clock
+    from app.demo.seed import sample, seed_demo
+
+    today = date.fromisoformat(sample()["today"])
+    monkeypatch.setattr(clock, "today", lambda: today)
+    org = make_org("Demo")
+    with Session(owner_engine()) as db, db.begin():
+        seed_demo(db, org, today)
+    return Demo(org, make_person(org).sign_in())
 
 
 @pytest.fixture

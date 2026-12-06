@@ -1,0 +1,3 @@
+# The demo data is compared byte for byte with an export of the screens' sample data
+# (apps/admin/src/data/demo-export.test.ts), so it keeps one kind of line ending everywhere.
+apps/api/app/demo/sample.json text eol=lf

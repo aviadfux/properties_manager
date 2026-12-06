@@ -7,6 +7,7 @@
     uv run python -m app.cli set-password EMAIL       new password; signs the user out everywhere
     uv run python -m app.cli reset-2fa EMAIL          lost phone: 2FA is set up again at the next sign-in
     uv run python -m app.cli deactivate-user EMAIL    lock a user out immediately
+    uv run python -m app.cli seed-demo --org ID       fill an empty organization with the invented demo data
 
 These commands connect as the database owner, so they are run by an administrator, never by the API.
 """
@@ -152,6 +153,21 @@ def cmd_deactivate_user(args: argparse.Namespace) -> None:
     print("User deactivated and signed out.")
 
 
+def cmd_seed_demo(args: argparse.Namespace) -> None:
+    from app import clock
+    from app.config import get_settings
+    from app.demo.seed import seed_demo
+
+    if not get_settings().is_local:
+        sys.exit("Demo data is for development databases only.")
+    with _owner_session() as db, db.begin():
+        try:
+            seed_demo(db, uuid.UUID(args.org), clock.today())
+        except ValueError as e:
+            sys.exit(str(e))
+    print("Demo data added.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(required=True)
@@ -161,6 +177,9 @@ def main() -> None:
     p = sub.add_parser("create-org")
     p.add_argument("name")
     p.set_defaults(run=cmd_create_org)
+    p = sub.add_parser("seed-demo")
+    p.add_argument("--org", required=True, help="organization id (an empty one)")
+    p.set_defaults(run=cmd_seed_demo)
     p = sub.add_parser("create-user")
     p.add_argument("--org", required=True, help="organization id")
     p.add_argument("--email", required=True)

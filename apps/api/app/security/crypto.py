@@ -45,6 +45,14 @@ def mask(value: str, visible: int = 4) -> str:
     return "•" * (len(value) - visible) + value[-visible:]
 
 
+def tax_id_fields(raw: str | None) -> tuple[str | None, str | None]:
+    """(value to store, fingerprint for finding duplicates) for an ID number as typed; (None, None) when empty."""
+    value = (raw or "").replace(" ", "").replace("-", "")
+    if not value:
+        return None, None
+    return value, blind_index(digits_only(value) or value.lower())
+
+
 def new_token() -> str:
     return secrets.token_urlsafe(32)
 

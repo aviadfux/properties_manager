@@ -44,7 +44,8 @@ def test_roles_are_checked_on_the_server(make_org, make_person):
 
 def test_numbers_count_per_organization(make_org, make_person):
     a, b = make_person(make_org()).sign_in(), make_person(make_org()).sign_in()
-    assert [a.post("/api/customers", json=CUSTOMER).json()["number"] for _ in range(3)] == [1, 2, 3]
+    no_id = {**CUSTOMER, "taxId": None}  # the same ID number twice is refused (test_portfolio.py)
+    assert [a.post("/api/customers", json=no_id).json()["number"] for _ in range(3)] == [1, 2, 3]
     assert b.post("/api/customers", json=CUSTOMER).json()["number"] == 1
     assert a.post("/api/properties", json=PROPERTY).json()["number"] == 1
 

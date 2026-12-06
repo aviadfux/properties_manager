@@ -11,7 +11,10 @@ from app.auth.router import router as auth_router
 from app.config import get_settings
 from app.db.session import transaction
 from app.routers.customers import router as customers_router
+from app.routers.leases import router as leases_router
+from app.routers.ownerships import router as ownerships_router
 from app.routers.properties import router as properties_router
+from app.routers.tenants import router as tenants_router
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -53,6 +56,9 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(customers_router)
     app.include_router(properties_router)
+    app.include_router(ownerships_router)
+    app.include_router(tenants_router)
+    app.include_router(leases_router)
     return app
 
 

@@ -2,10 +2,11 @@
 
 import re
 import uuid
+from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.db.models import Channel, CustomerStatus, Language, PartyKind, PropertyKind, Role
@@ -64,7 +65,8 @@ class TotpSetup(Api):
     uri: str
 
 
-# ---------- customers ----------
+# ---------- inputs: customers, tenants, properties, ownerships, leases ----------
+# A *Update model has every field optional: only the fields sent are changed (PATCH).
 
 
 class CustomerIn(Api):
@@ -77,6 +79,112 @@ class CustomerIn(Api):
     preferred_language: Language = Language.he
     preferred_channel: Channel = Channel.whatsapp
     notes: str | None = Field(default=None, max_length=5000)
+
+
+class CustomerUpdate(Api):
+    kind: PartyKind | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    tax_id: str | None = Field(default=None, max_length=20)  # empty string removes it
+    phone: Phone | None = None
+    email: EmailStr | None = None
+    billing_address: str | None = Field(default=None, max_length=300)
+    preferred_language: Language | None = None
+    preferred_channel: Channel | None = None
+    status: CustomerStatus | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class TenantIn(Api):
+    kind: PartyKind
+    name: str = Field(min_length=1, max_length=200)
+    tax_id: str | None = Field(default=None, max_length=20)
+    phone: Phone
+    email: EmailStr | None = None
+    preferred_language: Language = Language.he
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class TenantUpdate(Api):
+    kind: PartyKind | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    tax_id: str | None = Field(default=None, max_length=20)
+    phone: Phone | None = None
+    email: EmailStr | None = None
+    preferred_language: Language | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class PropertyIn(Api):
+    kind: PropertyKind
+    parent_id: uuid.UUID | None = None
+    address: str = Field(min_length=1, max_length=200)
+    city: str = Field(min_length=1, max_length=100)
+    unit: str | None = Field(default=None, max_length=20)
+    floor: int | None = Field(default=None, ge=-10, le=200)
+    area_sqm: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=2)
+    rooms: Decimal | None = Field(default=None, gt=0, max_digits=4, decimal_places=1)
+    block: str | None = Field(default=None, max_length=20)
+    parcel: str | None = Field(default=None, max_length=20)
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class PropertyUpdate(Api):
+    kind: PropertyKind | None = None
+    parent_id: uuid.UUID | None = None  # null makes it stand on its own
+    address: str | None = Field(default=None, min_length=1, max_length=200)
+    city: str | None = Field(default=None, min_length=1, max_length=100)
+    unit: str | None = Field(default=None, max_length=20)
+    floor: int | None = Field(default=None, ge=-10, le=200)
+    area_sqm: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=2)
+    rooms: Decimal | None = Field(default=None, gt=0, max_digits=4, decimal_places=1)
+    block: str | None = Field(default=None, max_length=20)
+    parcel: str | None = Field(default=None, max_length=20)
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+def _dates_in_order(start: date | None, end: date | None) -> None:
+    if start and end and end < start:
+        raise ValueError("end_date must not be before start_date")
+
+
+class OwnershipIn(Api):
+    customer_id: uuid.UUID
+    property_id: uuid.UUID
+    share_percent: Decimal = Field(default=Decimal(100), gt=0, le=100, max_digits=5, decimal_places=2)
+    start_date: date
+    end_date: date | None = None  # empty: owns it now
+
+    @model_validator(mode="after")
+    def _check(self):
+        _dates_in_order(self.start_date, self.end_date)
+        return self
+
+
+class OwnershipUpdate(Api):
+    share_percent: Decimal | None = Field(default=None, gt=0, le=100, max_digits=5, decimal_places=2)
+    end_date: date | None = None  # set when the property is sold
+
+
+class LeaseIn(Api):
+    property_id: uuid.UUID
+    tenant_id: uuid.UUID
+    start_date: date
+    end_date: date
+    monthly_rent_minor: int = Field(ge=0, le=10**11)  # agorot
+
+    @model_validator(mode="after")
+    def _check(self):
+        _dates_in_order(self.start_date, self.end_date)
+        return self
+
+
+class LeaseUpdate(Api):
+    start_date: date | None = None
+    end_date: date | None = None
+    monthly_rent_minor: int | None = Field(default=None, ge=0, le=10**11)
+
+
+# ---------- outputs: records ----------
 
 
 class CustomerOut(Api):
@@ -94,27 +202,158 @@ class CustomerOut(Api):
     notes: str | None
 
 
+class TenantOut(Api):
+    id: uuid.UUID
+    number: int
+    kind: PartyKind
+    name: str
+    tax_id_masked: str | None
+    phone: str
+    email: str | None
+    preferred_language: Language
+    notes: str | None
+
+
 class TaxIdOut(Api):
     tax_id: str | None
 
 
-# ---------- properties ----------
-
-
-class PropertyIn(Api):
-    kind: PropertyKind
-    parent_id: uuid.UUID | None = None
-    address: str = Field(min_length=1, max_length=200)
-    city: str = Field(min_length=1, max_length=100)
-    unit: str | None = Field(default=None, max_length=20)
-    floor: int | None = Field(default=None, ge=-10, le=200)
-    area_sqm: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=2)
-    rooms: Decimal | None = Field(default=None, gt=0, max_digits=4, decimal_places=1)
-    block: str | None = Field(default=None, max_length=20)
-    parcel: str | None = Field(default=None, max_length=20)
-    notes: str | None = Field(default=None, max_length=5000)
-
-
-class PropertyOut(PropertyIn):
+class PropertyOut(Api):
     id: uuid.UUID
     number: int
+    kind: PropertyKind
+    parent_id: uuid.UUID | None
+    address: str
+    city: str
+    unit: str | None
+    floor: int | None
+    area_sqm: float | None  # numbers in JSON, as the screens expect
+    rooms: float | None
+    block: str | None
+    parcel: str | None
+    notes: str | None
+
+
+class OwnershipOut(Api):
+    id: uuid.UUID
+    customer_id: uuid.UUID
+    property_id: uuid.UUID
+    share_percent: float
+    start_date: date
+    end_date: date | None
+
+
+class LeaseOut(Api):
+    id: uuid.UUID
+    property_id: uuid.UUID
+    tenant_id: uuid.UUID
+    start_date: date
+    end_date: date
+    monthly_rent_minor: int
+    currency: str
+
+
+# ---------- outputs: what the screens show (apps/admin/src/data/api.ts view types) ----------
+
+
+class Owner(Api):
+    customer: CustomerOut
+    share_percent: float
+
+
+class Units(Api):
+    occupied: int
+    total: int
+
+
+class PropertyRow(PropertyOut):
+    owners: list[Owner]
+    owners_from: PropertyOut | None  # set when the owners are inherited from a larger property
+    tenants: list[TenantOut]
+    occupancy: Literal["occupied", "vacant", "partial"]
+    units: Units | None  # for properties that contain others
+    parts: int
+    open_issues: int
+    depth: int
+
+
+class LeaseRow(LeaseOut):
+    property: PropertyOut
+    tenant: TenantOut
+    customer: CustomerOut | None
+    days_left: int
+
+
+class OwnershipEvent(Api):
+    kind: Literal["ownership"]
+    date: date
+    end_date: date | None
+    property: PropertyOut
+    customer: CustomerOut
+    share_percent: float
+
+
+class LeaseEvent(Api):
+    kind: Literal["lease"]
+    date: date
+    end_date: date
+    lease: LeaseRow
+
+
+class HistorySummary(Api):
+    leases: int
+    tenants: int
+    issues: int
+    repair_cost_minor: int
+    professionals: int
+
+
+class History(Api):
+    events: list[OwnershipEvent | LeaseEvent]  # newest first
+    summary: HistorySummary
+
+
+class CustomerRow(CustomerOut):
+    properties: int
+    tenants: int
+    open_issues: int
+    urgent_issues: int
+
+
+class TenantLease(Api):
+    tenant: TenantOut
+    lease: LeaseRow
+
+
+class PastProperty(Api):
+    property: PropertyOut
+    end_date: date
+
+
+class CustomerDetail(Api):
+    customer: CustomerOut
+    properties: list[PropertyRow]
+    tenants: list[TenantLease]
+    issues: list[dict]
+    past_properties: list[PastProperty]
+    history: History
+
+
+class PropertyDetail(Api):
+    property: PropertyRow
+    part_of: list[PropertyOut]  # outermost first
+    parts: list[PropertyRow]
+    leases: list[LeaseRow]  # newest first
+    issues: list[dict]
+    history: History
+
+
+class TenantRow(TenantOut):
+    leases: list[LeaseRow]
+    open_issues: int
+
+
+class TenantDetail(Api):
+    tenant: TenantOut
+    leases: list[LeaseRow]
+    issues: list[dict]

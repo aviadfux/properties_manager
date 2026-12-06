@@ -1,40 +1,55 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
 
-from app import audit
+from app import views
 from app.auth.deps import Ctx, require
 from app.db.models import Property
 from app.numbering import next_number
 from app.permissions import Permission
-from app.schemas import PropertyIn, PropertyOut
+from app.routers.common import apply, changes, get_or_404, record
+from app.schemas import PropertyDetail, PropertyIn, PropertyOut, PropertyRow, PropertyUpdate
 
 router = APIRouter(prefix="/api/properties", tags=["properties"])
 
 
 @router.get("")
-def list_properties(ctx: Ctx = Depends(require(Permission.properties_read))) -> list[PropertyOut]:
-    return [PropertyOut.model_validate(p) for p in ctx.db.scalars(select(Property).order_by(Property.number))]
+def list_properties(ctx: Ctx = Depends(require(Permission.properties_read))) -> list[PropertyRow]:
+    """Every property, parents before their parts, with owners, tenants and occupancy."""
+    return [views.property_row(r) for r in views.load_portfolio(ctx.db).property_list()]
 
 
 @router.post("", status_code=201)
 def create_property(body: PropertyIn, ctx: Ctx = Depends(require(Permission.properties_write))) -> PropertyOut:
     # A parent in another organization is invisible here, so it is reported as missing.
-    if body.parent_id and not ctx.db.get(Property, body.parent_id):
-        raise HTTPException(422, "unknown_parent")
+    if body.parent_id:
+        get_or_404(ctx, Property, body.parent_id, "unknown_parent", 422)
     prop = Property(**body.model_dump(), organization_id=ctx.organization_id, number=next_number(ctx.db, ctx.organization_id, "property"))
     ctx.db.add(prop)
     ctx.db.flush()
-    audit.record(
-        ctx.db, organization_id=ctx.organization_id, actor_user_id=ctx.user.id, action="property.create", entity_type="property", entity_id=prop.id
-    )
-    return PropertyOut.model_validate(prop)
+    record(ctx, "property.create", "property", prop.id)
+    return views.prop(prop)
 
 
 @router.get("/{property_id}")
-def get_property(property_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.properties_read))) -> PropertyOut:
-    prop = ctx.db.get(Property, property_id)
-    if not prop:
-        raise HTTPException(404, "not_found")
-    return PropertyOut.model_validate(prop)
+def get_property(property_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.properties_read))) -> PropertyDetail:
+    get_or_404(ctx, Property, property_id)
+    return views.property_detail(views.load_portfolio(ctx.db).property_detail(property_id))
+
+
+@router.patch("/{property_id}")
+def update_property(property_id: uuid.UUID, body: PropertyUpdate, ctx: Ctx = Depends(require(Permission.properties_write))) -> PropertyOut:
+    prop = get_or_404(ctx, Property, property_id)
+    data = changes(body)
+    for required in ("kind", "address", "city"):
+        if required in data and data[required] is None:
+            raise HTTPException(422, f"{required}_required")
+    if data.get("parent_id"):
+        get_or_404(ctx, Property, data["parent_id"], "unknown_parent", 422)
+        # Not inside itself: the new parent may not be the property or one of its parts.
+        if data["parent_id"] in views.load_portfolio(ctx.db).scope(prop.id):
+            raise HTTPException(422, "parent_cycle")
+    changed = apply(prop, data)
+    if changed:
+        record(ctx, "property.update", "property", prop.id, changed)
+    return views.prop(prop)
