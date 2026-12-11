@@ -25,11 +25,17 @@ class Permission(enum.StrEnum):
     professionals_write = "professionals.write"
     users_read = "users.read"  # the team, for assigning issues
     identifiers_reveal = "identifiers.reveal"  # see a full ID number; written to the audit log
+    settings_write = "settings.write"  # the company's details printed on documents (everyone may read them)
+    templates_read = "templates.read"  # form templates, and generating forms from records one may read
+    templates_write = "templates.write"
+    agreements_read = "agreements.read"
+    # Create, import and sign management agreements: pricing is the Managing Director's (spec §8).
+    agreements_write = "agreements.write"
 
 
 P = Permission
 
-READ = frozenset({P.customers_read, P.properties_read, P.tenants_read, P.issues_read, P.professionals_read, P.users_read})
+READ = frozenset({P.customers_read, P.properties_read, P.tenants_read, P.issues_read, P.professionals_read, P.users_read, P.templates_read})
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.managing_director: frozenset(Permission),
@@ -48,11 +54,13 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             P.professionals_read,
             P.professionals_write,
             P.users_read,
+            P.templates_read,
+            P.agreements_read,  # view only (spec §8)
         }
     ),
     # Scheduling and progress updates on requests (spec §8).
     Role.operations: frozenset({*READ, P.issues_write}),
-    Role.finance: frozenset({*READ, P.identifiers_reveal}),
+    Role.finance: frozenset({*READ, P.identifiers_reveal, P.agreements_read}),  # fees decide the charges
     Role.accountant: READ,
 }
 

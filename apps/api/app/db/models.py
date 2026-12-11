@@ -131,6 +131,39 @@ class IssueEventKind(enum.StrEnum):
     professional = "professional"
 
 
+class FormContext(enum.StrEnum):
+    """The record a form is generated from; decides which {{fields}} it may use (app/core/templates.py)."""
+
+    lease = "lease"
+    property = "property"
+    customer = "customer"
+    tenant = "tenant"
+    issue = "issue"
+    payment_request = "payment_request"
+    agreement = "agreement"
+
+
+class TemplateKind(enum.StrEnum):
+    document = "document"  # printable
+    message = "message"  # the text of a WhatsApp or email message
+
+
+class FeeModel(enum.StrEnum):
+    fixed = "fixed"
+    percent_of_rent = "percent_of_rent"
+    percent_with_minimum = "percent_with_minimum"  # the percentage or the monthly minimum, whichever is higher
+
+
+class BillingFrequency(enum.StrEnum):
+    monthly = "monthly"
+    quarterly = "quarterly"
+
+
+class AgreementSource(enum.StrEnum):
+    generated = "generated"  # created here from the customer's details
+    imported = "imported"  # read from an existing document
+
+
 # ---------- organizations and identity ----------
 
 
@@ -142,6 +175,14 @@ class Organization(Timestamps, Base):
     default_language: Mapped[Language] = mapped_column(enum_column(Language), default=Language.he)
     currency: Mapped[str] = mapped_column(String(3), default="ILS")
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Jerusalem")
+    # The company's own details, printed on documents and messages ({{company.*}}), and ignored when
+    # reading an owner's details from an agreement.
+    tax_id: Mapped[str | None] = mapped_column(String(20))  # the company number, printed on every document
+    representative: Mapped[str | None] = mapped_column(String(200))  # signs documents, appointed in powers of attorney
+    phone: Mapped[str | None] = mapped_column(String(20))  # E.164
+    email: Mapped[str | None] = mapped_column(String(320))
+    address: Mapped[str | None] = mapped_column(String(300))
+    bank_details: Mapped[str | None] = mapped_column(EncryptedString(500))  # financial: encrypted at rest
 
 
 class User(Timestamps, Base):
@@ -463,4 +504,86 @@ class IssueEvent(OrgRow, Base):
         return (
             org_fk("issue_id", "issues"),
             org_fk("professional_id", "professionals"),
+        )
+
+
+# ---------- form templates and management agreements ----------
+
+
+class FormTemplate(OrgRow, Base):
+    """A printable document or a message, as text with {{placeholders}} per language (app/core/templates.py)."""
+
+    __tablename__ = "form_templates"
+
+    name: Mapped[str] = mapped_column(String(200))
+    context: Mapped[FormContext] = mapped_column(enum_column(FormContext))
+    kind: Mapped[TemplateKind] = mapped_column(enum_column(TemplateKind))
+    body: Mapped[dict[str, str]] = mapped_column(JSONB)  # {"he": "...", "en": "..."}: at least one language
+    # The agreement document itself: states every detail of the record and imports back (AGREEMENT_REQUIRED).
+    importable: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            CheckConstraint("body <> '{}'::jsonb", name="body_not_empty"),
+            CheckConstraint("NOT importable OR context = 'agreement'", name="importable_agreement_only"),
+        )
+
+
+class ManagementAgreement(OrgRow, Base):
+    """The contract between the company and an owner (spec §2). Status is derived: see app/core/agreements.py."""
+
+    __tablename__ = "management_agreements"
+
+    number: Mapped[int] = mapped_column(Integer)
+    customer_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)  # empty: until either side ends it
+    fee_model: Mapped[FeeModel] = mapped_column(enum_column(FeeModel))
+    fee_minor: Mapped[int | None] = mapped_column(BigInteger)  # the monthly amount, or the monthly minimum
+    fee_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))  # percentage of the rent
+    plus_vat: Mapped[bool] = mapped_column(Boolean, default=False)  # the fee is before VAT
+    billing_frequency: Mapped[BillingFrequency] = mapped_column(enum_column(BillingFrequency), default=BillingFrequency.monthly)
+    approval_threshold_minor: Mapped[int | None] = mapped_column(BigInteger)  # owner consent above this cost (spec §7)
+    language: Mapped[Language] = mapped_column(enum_column(Language))
+    source: Mapped[AgreementSource] = mapped_column(enum_column(AgreementSource))
+    # The imported document's name. The file itself goes to private file storage (later), never into the database.
+    file_name: Mapped[str | None] = mapped_column(String(255))
+    signed_at: Mapped[date | None] = mapped_column(Date)  # empty while it is a draft
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            UniqueConstraint("organization_id", "number"),
+            org_fk("customer_id", "customers"),
+            CheckConstraint("end_date IS NULL OR end_date > start_date", name="dates_in_order"),
+            # Only the fee of the chosen model is kept (as in the screens' addAgreement).
+            CheckConstraint(
+                "(fee_model = 'fixed' AND fee_minor IS NOT NULL AND fee_percent IS NULL)"
+                " OR (fee_model = 'percent_of_rent' AND fee_percent IS NOT NULL AND fee_minor IS NULL)"
+                " OR (fee_model = 'percent_with_minimum' AND fee_percent IS NOT NULL AND fee_minor IS NOT NULL)",
+                name="fee_matches_model",
+            ),
+            CheckConstraint("fee_percent > 0 AND fee_percent <= 100", name="fee_percent_range"),
+            CheckConstraint("fee_minor >= 0", name="fee_not_negative"),
+            CheckConstraint("approval_threshold_minor >= 0", name="threshold_not_negative"),
+        )
+
+
+class AgreementProperty(OrgRow, Base):
+    """The properties an agreement covers, in the document's order: the first is the main property."""
+
+    __tablename__ = "agreement_properties"
+
+    agreement_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    property_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    position: Mapped[int] = mapped_column(SmallInteger)
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            org_fk("agreement_id", "management_agreements", "fk_agreement_properties_agreement"),
+            org_fk("property_id", "properties", "fk_agreement_properties_property"),
+            UniqueConstraint("agreement_id", "property_id"),
+            UniqueConstraint("agreement_id", "position"),
         )

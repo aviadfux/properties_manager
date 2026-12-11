@@ -10,9 +10,12 @@ from sqlalchemy.exc import IntegrityError
 from app.auth.router import router as auth_router
 from app.config import get_settings
 from app.db.session import transaction
+from app.routers.agreements import router as agreements_router
 from app.routers.customers import router as customers_router
+from app.routers.forms import router as forms_router
 from app.routers.issues import router as issues_router
 from app.routers.leases import router as leases_router
+from app.routers.organization import router as organization_router
 from app.routers.ownerships import router as ownerships_router
 from app.routers.professionals import router as professionals_router
 from app.routers.properties import router as properties_router
@@ -65,6 +68,9 @@ def create_app() -> FastAPI:
     app.include_router(issues_router)
     app.include_router(professionals_router)
     app.include_router(users_router)
+    app.include_router(organization_router)
+    app.include_router(forms_router)
+    app.include_router(agreements_router)
     return app
 
 

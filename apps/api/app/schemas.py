@@ -11,8 +11,12 @@ from pydantic.alias_generators import to_camel
 
 from app.db.models import (
     ActorType,
+    AgreementSource,
+    BillingFrequency,
     Channel,
     CustomerStatus,
+    FeeModel,
+    FormContext,
     IssueCategory,
     IssueEventKind,
     IssueStatus,
@@ -20,6 +24,7 @@ from app.db.models import (
     PartyKind,
     PropertyKind,
     Role,
+    TemplateKind,
     Urgency,
 )
 
@@ -586,3 +591,205 @@ class TenantDetail(Api):
     tenant: TenantOut
     leases: list[LeaseRow]
     issues: list[IssueRow]
+
+
+# ---------- organization details, form templates, management agreements ----------
+
+TemplateText = Annotated[str, Field(max_length=50_000)]
+
+
+class OrganizationOut(Api):
+    id: uuid.UUID
+    name: str
+    default_language: Language
+    tax_id: str | None = None
+    representative: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    address: str | None = None
+    bank_details: str | None = None
+
+
+class OrganizationUpdate(Api):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    default_language: Language | None = None
+    tax_id: str | None = Field(default=None, max_length=20)
+    representative: str | None = Field(default=None, max_length=200)
+    phone: Phone | None = None
+    email: EmailStr | None = None
+    address: str | None = Field(default=None, max_length=300)
+    bank_details: str | None = Field(default=None, max_length=300)
+
+
+def _body_not_empty(body: dict[Language, str] | None) -> None:
+    if body is not None and not any(text.strip() for text in body.values()):
+        raise ValueError("body needs the text in at least one language")
+
+
+class FormTemplateIn(Api):
+    name: str = Field(min_length=1, max_length=200)
+    context: FormContext
+    kind: TemplateKind
+    body: dict[Language, TemplateText]
+    importable: bool = False
+
+    @model_validator(mode="after")
+    def _check(self):
+        _body_not_empty(self.body)
+        if self.importable and self.context != FormContext.agreement:
+            raise ValueError("only an agreement template can be importable")
+        return self
+
+
+class FormTemplateUpdate(Api):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    context: FormContext | None = None
+    kind: TemplateKind | None = None
+    body: dict[Language, TemplateText] | None = None
+    importable: bool | None = None
+
+    @model_validator(mode="after")
+    def _check(self):
+        _body_not_empty(self.body)
+        return self
+
+
+class FormTemplateOut(Api):
+    id: uuid.UUID
+    name: str
+    context: FormContext
+    kind: TemplateKind
+    body: dict[Language, str]
+    importable: bool
+    updated_at: datetime
+    # An importable template: the fields it must use and does not, per language (an empty map when complete).
+    missing_required: dict[Language, list[str]] = {}
+
+
+class FormRecord(Api):
+    id: uuid.UUID
+    label: str
+
+
+class CheckOut(Api):
+    code: str
+    level: Literal["error", "warning"]
+    detail: str | None = None
+
+
+class AgreementTermsIn(Api):
+    """The terms of an agreement. Dates and fee are checked like the screens do (app/core/checks.py)."""
+
+    property_ids: list[uuid.UUID] = Field(default_factory=list, max_length=500)
+    start_date: date | None = None
+    end_date: date | None = None
+    fee_model: FeeModel
+    fee_minor: int | None = None  # the monthly amount, or the monthly minimum; agorot
+    fee_percent: Decimal | None = Field(default=None, max_digits=5, decimal_places=2)
+    plus_vat: bool = False
+    billing_frequency: BillingFrequency = BillingFrequency.monthly
+    approval_threshold_minor: int | None = None
+    language: Language = Language.he
+
+
+class AgreementIn(AgreementTermsIn):
+    customer_id: uuid.UUID
+
+
+class ImportCustomerIn(Api):
+    """The owner's details as a person checked them; normalized when saved (E.164 phone, digits-only ID)."""
+
+    kind: PartyKind
+    name: str = Field(max_length=200)
+    phone: str = Field(max_length=40)
+    preferred_language: Language = Language.he
+    tax_id: str | None = Field(default=None, max_length=20)
+    email: str | None = Field(default=None, max_length=320)
+    billing_address: str | None = Field(default=None, max_length=300)
+
+
+class ImportTermsIn(AgreementTermsIn):
+    file_name: str | None = Field(default=None, max_length=255)  # the document's name; never its text
+
+
+class AgreementImportIn(Api):
+    customer: ImportCustomerIn
+    existing_customer_id: uuid.UUID | None = None  # link to this customer instead of creating one
+    agreement: ImportTermsIn
+    unmatched_addresses: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=100)
+
+
+class ImportResult(Api):
+    customer_id: uuid.UUID
+    agreement_id: uuid.UUID
+    created: bool
+    filled: list[str]  # the existing customer's empty details the import filled in: taxId, email, billingAddress
+
+
+class SignIn(Api):
+    on: date | None = None  # today when empty
+
+
+class CustomerMatchIn(Api):
+    tax_id: str | None = Field(default=None, max_length=20)
+    email: str | None = Field(default=None, max_length=320)
+    phone: str | None = Field(default=None, max_length=40)
+
+
+class PropertyMatchIn(Api):
+    addresses: list[Annotated[str, Field(max_length=500)]] = Field(max_length=100)
+
+
+class AgreementOut(Api):
+    id: uuid.UUID
+    number: int
+    customer_id: uuid.UUID
+    property_ids: list[uuid.UUID]  # main property first
+    start_date: date
+    end_date: date | None = None
+    fee_model: FeeModel
+    fee_minor: int | None = None
+    fee_percent: float | None = None
+    plus_vat: bool
+    billing_frequency: BillingFrequency
+    approval_threshold_minor: int | None = None
+    language: Language
+    source: AgreementSource
+    file_name: str | None = None
+    signed_at: date | None = None
+    created_at: datetime
+
+
+class AgreementRow(AgreementOut):
+    customer: CustomerOut
+    properties: list[PropertyOut]
+    status: Literal["draft", "upcoming", "active", "ended"]
+
+
+class AgreementRecord(Api):
+    """What the agreement's document must state (apps/admin/src/data/checks.ts, AgreementRecord)."""
+
+    name: str
+    tax_id: str | None = None  # full only for someone who may reveal ID numbers
+    phone: str
+    email: str | None = None
+    billing_address: str | None = None
+    start_date: date
+    end_date: date | None = None
+    fee_model: FeeModel
+    fee_percent: float | None = None
+    fee_minor: int | None = None
+    plus_vat: bool
+    billing_frequency: BillingFrequency
+    approval_threshold_minor: int | None = None
+    properties: list[str]
+
+
+class CustomerMatch(Api):
+    customer: CustomerOut
+    by: Literal["taxId", "email", "phone"]
+
+
+class PropertyMatch(Api):
+    text: str
+    property: PropertyOut | None = None

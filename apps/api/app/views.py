@@ -9,13 +9,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import clock, schemas
+from app.core.agreements import Agreements
+from app.core.checks import Check
 from app.core.issues import Maintenance
 from app.core.portfolio import Portfolio
 from app.db.models import (
+    AgreementProperty,
     Customer,
     Issue,
     IssueEvent,
     Lease,
+    ManagementAgreement,
     Membership,
     Ownership,
     Professional,
@@ -221,3 +225,38 @@ def tenant_row(r: dict[str, Any]) -> schemas.TenantRow:
 
 def tenant_detail(d: dict[str, Any], m: Maintenance) -> schemas.TenantDetail:
     return schemas.TenantDetail(tenant=tenant(d["tenant"]), leases=[lease_row(x) for x in d["leases"]], issues=[issue_row(r, m) for r in d["issues"]])
+
+
+# ---------- organization, templates, agreements ----------
+
+
+def load_agreements(db: Session, m: Maintenance) -> Agreements:
+    """The agreements and the properties each covers, main property first, on top of the loaded portfolio."""
+    ids: dict[Any, list[Any]] = defaultdict(list)
+    for link in db.scalars(select(AgreementProperty).order_by(AgreementProperty.agreement_id, AgreementProperty.position)):
+        ids[link.agreement_id].append(link.property_id)
+    agreements = list(db.scalars(select(ManagementAgreement).order_by(ManagementAgreement.number)))
+    return Agreements(portfolio=m.portfolio, agreements=agreements, property_ids=dict(ids))
+
+
+def organization(o: Any) -> schemas.OrganizationOut:
+    return schemas.OrganizationOut.model_validate(o)
+
+
+def check(c: Check) -> schemas.CheckOut:
+    return schemas.CheckOut(code=c.code, level=c.level, detail=c.detail)
+
+
+def agreement(a: Any, property_ids: list[Any]) -> schemas.AgreementOut:
+    return schemas.AgreementOut.model_validate({**_fields(a), "property_ids": property_ids})
+
+
+def agreement_row(r: dict[str, Any]) -> schemas.AgreementRow:
+    return schemas.AgreementRow.model_validate(
+        {
+            **agreement(r["agreement"], r["property_ids"]).model_dump(),
+            "customer": customer(r["customer"]),
+            "properties": [prop(p) for p in r["properties"]],
+            "status": r["status"],
+        }
+    )

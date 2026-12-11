@@ -14,6 +14,7 @@ import json
 import re
 import uuid
 from datetime import date, datetime, timedelta
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -21,13 +22,18 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import clock
 from app.db.models import (
+    AgreementProperty,
     Counter,
     Customer,
+    FormTemplate,
     Issue,
     IssueEvent,
     Lease,
+    ManagementAgreement,
     Membership,
+    Organization,
     Ownership,
     Professional,
     ProfessionalServiceArea,
@@ -98,14 +104,24 @@ def seed_demo(db: Session, organization_id: uuid.UUID, today: date) -> None:
         row["tax_id"], row["tax_id_index"] = crypto.tax_id_fields(row.get("tax_id"))
         db.add(Tenant(**row))
     db.flush()
+    # Created one after the other, in the sample's order: rows that start on the same day keep that order.
+    created = (clock.now() + timedelta(microseconds=n) for n in count())
     for o in data["ownerships"]:
-        db.add(Ownership(**_row(o, organization_id, shift, refs=("customer_id", "property_id"))))
+        db.add(Ownership(**_row(o, organization_id, shift, refs=("customer_id", "property_id")), created_at=next(created)))
     for lease in data["leases"]:
-        db.add(Lease(**_row(lease, organization_id, shift, refs=("property_id", "tenant_id"))))
+        db.add(Lease(**_row(lease, organization_id, shift, refs=("property_id", "tenant_id")), created_at=next(created)))
     _seed_maintenance(db, organization_id, data, shift)
+    _seed_agreements(db, organization_id, data, shift)
 
     # New records continue the numbering after the sample's.
-    numbered = ("customer", "customers"), ("property", "properties"), ("tenant", "tenants"), ("professional", "professionals"), ("issue", "issues")
+    numbered = (
+        ("customer", "customers"),
+        ("property", "properties"),
+        ("tenant", "tenants"),
+        ("professional", "professionals"),
+        ("issue", "issues"),
+        ("agreement", "agreements"),
+    )
     for name, rows in ((name, data[key]) for name, key in numbered):
         top = max(r["number"] for r in rows)
         db.execute(
@@ -142,4 +158,27 @@ def _seed_maintenance(db: Session, organization_id: uuid.UUID, data: dict[str, A
     db.flush()
     for e in data["issueEvents"]:
         db.add(IssueEvent(**_row(e, organization_id, shift, refs=("issue_id", "professional_id", "assignee_id"))))
+    db.flush()
+
+
+def _seed_agreements(db: Session, organization_id: uuid.UUID, data: dict[str, Any], shift: timedelta) -> None:
+    """The company's details (only those still empty), form templates and management agreements."""
+    org = db.get(Organization, organization_id)
+    for key, value in data["organization"].items():
+        column = _snake(key)
+        if column != "name" and not getattr(org, column):
+            setattr(org, column, value)
+    for t in data["formTemplates"]:
+        row = _row({k: v for k, v in t.items() if k not in ("body", "updatedAt")}, organization_id, shift)
+        row.setdefault("importable", False)
+        db.add(FormTemplate(**row, body=t["body"]))
+    for a in data["agreements"]:
+        row = _row({k: v for k, v in a.items() if k != "propertyIds"}, organization_id, shift, refs=("customer_id",))
+        row.setdefault("plus_vat", False)
+        row.setdefault("billing_frequency", "monthly")  # the screens read an empty one as monthly
+        db.add(ManagementAgreement(**row))
+        db.flush()
+        for position, pid in enumerate(a["propertyIds"]):
+            link = {"agreement_id": row["id"], "property_id": demo_id(organization_id, pid), "position": position}
+            db.add(AgreementProperty(organization_id=organization_id, **link))
     db.flush()

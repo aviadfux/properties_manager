@@ -132,7 +132,20 @@ class Demo:
 
         self.organization_id, self.client = organization_id, client
         data = sample()
-        names = ("customers", "properties", "ownerships", "tenants", "leases", "users", "serviceAreas", "professionals", "issues", "issueEvents")
+        names = (
+            "customers",
+            "properties",
+            "ownerships",
+            "tenants",
+            "leases",
+            "users",
+            "serviceAreas",
+            "professionals",
+            "issues",
+            "issueEvents",
+            "agreements",
+            "formTemplates",
+        )
         self._ids = {demo_id(organization_id, r["id"]): r["id"] for n in names for r in data[n]}
 
     def id(self, sample_id: str) -> str:
@@ -156,7 +169,7 @@ def demo(make_org, make_person, monkeypatch) -> Demo:
 
     today = date.fromisoformat(sample()["today"])
     monkeypatch.setattr(clock, "today", lambda: today)
-    org = make_org("Demo")
+    org = make_org(sample()["organization"]["name"])  # the sample company: its name is printed on forms
     with Session(owner_engine()) as db, db.begin():
         seed_demo(db, org, today)
     return Demo(org, make_person(org).sign_in())

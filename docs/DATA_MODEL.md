@@ -213,12 +213,12 @@ The contract between the company and an owner (spec §2). Created from the custo
 |---|---|---|
 | `number` | int | Human number per organization |
 | `customer_id` | FK → Customer | |
-| `property_ids` | FK[] → Property | Through a join table; a complex or building covers its parts |
+| `property_ids` | FK[] → Property | Through a join table (`agreement_properties`, with `position`: the first is the main property); a complex or building covers its parts |
 | `start_date` / `end_date` | date / date? | No end date: until either side ends it |
 | `fee_model` | enum `fixed` \| `percent_of_rent` \| `percent_with_minimum` | `percent_with_minimum`: the percentage or the monthly minimum, whichever is higher |
 | `fee_minor` / `fee_percent` | int? / decimal? | The amount (fixed fee or monthly minimum) and the percentage the model uses; the other is empty |
 | `plus_vat` | bool | The fee is before VAT |
-| `billing_frequency` | enum `monthly` \| `quarterly` | When the fee is charged |
+| `billing_frequency` | enum `monthly` \| `quarterly` | When the fee is charged; `monthly` by default |
 | `approval_threshold_minor` | int? | Owner consent above this cost (spec §7) |
 | `language` | enum `he` \| `en` | |
 | `source` | enum `generated` \| `imported` | |
@@ -227,9 +227,11 @@ The contract between the company and an owner (spec §2). Created from the custo
 
 Status (derived): `draft` (not signed) → `upcoming` / `active` → `ended` (after `end_date`). Billing-plan versions (spec §4) come in Phase 2.
 
+Database rules: `end_date` after `start_date`; only the fee of the chosen model is stored (`fixed` = amount only, `percent_of_rent` = percentage only, `percent_with_minimum` = both); percentage 0–100; amounts not negative. Signing sets `signed_at` once. Numbers start at 3001. Creating, importing and signing are the Managing Director's (pricing, spec §8); property managers and finance may view. In the API (`apps/api/app/core/agreements.py`, `checks.py`) the checks below are enforced on save (422 with the list of checks) and offered before saving (`/check` endpoints).
+
 **Export:** a FormTemplate with context `agreement` renders the agreement (fields `agreement.*` and `customer.*`); dates are numeric (`31/12/2026`). It is printed, saved as PDF, or downloaded as a Word file built in the browser (`apps/admin/src/data/docx.ts`).
 
-**Import** (`apps/admin/src/data/agreements.ts`, ported to `apps/api/core`): the document's text is read where it is opened (`.docx` or `.txt`; PDF later) — never by an outside service. Rules: a heading naming the owner ("## The owner", "הבעלים") marks the owner's section; labeled lines ("Name:", "ת.ז.:", "Phone:") give the values; the company's own name, phone and email are ignored; free text falls back to patterns ("between … and Moshe Levi, ID …") marked "please check". IDs are checked with the Israeli check digit. Property addresses are matched to existing properties. The user checks every value; an import into an existing customer only fills empty fields. The document's text is not stored. An agreement exported by the system always imports back exactly (tested with 150 random agreements per run).
+**Import** (`apps/admin/src/data/agreements.ts`; the API receives only the checked details, never the document's text, and matches customers and properties in `apps/api/app/core/agreements.py`): the document's text is read where it is opened (`.docx` or `.txt`; PDF later) — never by an outside service. Rules: a heading naming the owner ("## The owner", "הבעלים") marks the owner's section; labeled lines ("Name:", "ת.ז.:", "Phone:") give the values; the company's own name, phone and email are ignored; free text falls back to patterns ("between … and Moshe Levi, ID …") marked "please check". IDs are checked with the Israeli check digit. Property addresses are matched to existing properties. The user checks every value; an import into an existing customer only fills empty fields. The document's text is not stored. An agreement exported by the system always imports back exactly (tested with 150 random agreements per run).
 
 Files are recognized by content, not name (`apps/admin/src/data/documents.ts`): `.docx`, and text in UTF-8, UTF-16 or Windows-1255; old `.doc` and password-protected files, PDFs, scans without text, damaged and oversized files each get a specific message. Parsing: Israeli and international phones; day-first dates, including Hebrew and English month names, only real calendar dates; names without titles or "(hereinafter …)"; co-owners, a fee "plus VAT" and reversed dates are flagged.
 
@@ -246,9 +248,14 @@ A template for a printable document (handover protocol, work order…) or for a 
 | `context` | enum `lease` \| `property` \| `customer` \| `tenant` \| `issue` \| `payment_request` \| `agreement` | The record a form is generated from; decides the available fields |
 | `kind` | enum `document` \| `message` | |
 | `body` | map language → text | Text with `{{field}}` placeholders; at least one language |
-| `importable` | bool | Context `agreement` only: the template is the agreement itself (must use every field in `AGREEMENT_REQUIRED`) |
+| `importable` | bool | Context `agreement` only: the template is the agreement itself (must use every field in `AGREEMENT_REQUIRED`; the API refuses to save one that does not) |
 
-Template rules (`apps/admin/src/data/templates.ts`, ported to `apps/api/core`): placeholders per context are a fixed list; a known field without a value renders as "—" and is reported; an unknown field is left as written and reported. Line markers for documents: `#` title, `##` section, `###` subsection, `-` bullet, `[ ]` checkbox, `---` divider, underscores = blank to fill by hand. Generated documents are rendered in the template's language and direction, and printed, saved as PDF or downloaded as Word. Later: save the generated PDF to the record's documents.
+Generated values print full ID numbers only for roles that may reveal them (masked otherwise), and every generation is written to the audit log (record only, never values). Editing templates is the Managing Director's.
+
+### Organization details
+The company's own details, on the organization: `name`, `tax_id` (company number), `representative` (signs documents, appointed in powers of attorney), `phone` (E.164), `email`, `address`, `bank_details` (encrypted at rest). Printed as `{{company.*}}`; ignored when reading an owner's details from an agreement. Every member may read them; the Managing Director edits them.
+
+Template rules (`apps/admin/src/data/templates.ts`, ported to `apps/api/app/core/templates.py`; the values per record type in `forms.py`, formatted like the screens in `formatting.py`): placeholders per context are a fixed list; a known field without a value renders as "—" and is reported; an unknown field is left as written and reported. Line markers for documents: `#` title, `##` section, `###` subsection, `-` bullet, `[ ]` checkbox, `---` divider, underscores = blank to fill by hand. Generated documents are rendered in the template's language and direction, and printed, saved as PDF or downloaded as Word. Later: save the generated PDF to the record's documents.
 
 ### PaymentRequest, ReminderRule, OutgoingMessage (Phase 2, sample-only now)
 
