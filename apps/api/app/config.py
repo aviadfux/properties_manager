@@ -1,5 +1,7 @@
-"""Settings, read from the environment (or a local .env file in development)."""
+"""Settings, read from the environment, or from a local file: .env in development, the file named by
+PM_ENV_FILE otherwise (.env.real for the real data on this computer, docs/RUNBOOK.md)."""
 
+import os
 from functools import lru_cache
 
 from pydantic import Field
@@ -42,6 +44,15 @@ class Settings(BaseSettings):
     email_folder: str = "var/outbox"  # under apps/api; git-ignored
     email_from: str = "no-reply@example.com"  # the sending address; the organization's name is shown as the sender
 
+    # The built manager app (apps/admin/dist). When set, the API serves it too, so one process on one
+    # address runs the whole system (the real data on this computer). Empty in development: Vite serves it.
+    admin_dist: str | None = None
+
+    # Backups (app/backup.py): the folder, outside the repository, and the database's Docker container.
+    backup_dir: str | None = None
+    backup_keep: int = Field(default=30, ge=1)
+    db_container: str = "pm-real-db-1"
+
     @property
     def is_local(self) -> bool:
         return self.environment in ("development", "test")
@@ -58,4 +69,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]
+    return Settings(_env_file=os.environ.get("PM_ENV_FILE", ".env"))  # type: ignore[call-arg]

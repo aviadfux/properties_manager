@@ -9,6 +9,12 @@
     uv run python -m app.cli deactivate-user EMAIL    lock a user out immediately
     uv run python -m app.cli seed-demo --org ID       fill an empty organization with the invented demo data
     uv run python -m app.cli run-reminders [--date D] the daily job: prepare reminders, send queued emails
+    uv run python -m app.cli init-real-env            create .env.real for the real data on this computer
+    uv run python -m app.cli backup                   back up the database to BACKUP_DIR
+    uv run python -m app.cli restore-check [--file F] restore a backup into a scratch database and count it
+
+The real data on this computer uses .env.real: run the commands with PM_ENV_FILE=.env.real
+(docs/RUNBOOK.md).
 
 These commands connect as the database owner, except run-reminders, which runs as the API's role
 (row-level security applies) — it is what the worker runs once a day.
@@ -50,6 +56,80 @@ def cmd_init_env(args: argparse.Namespace) -> None:
     env.write_text("\n".join(lines) + "\n")
     env.chmod(0o600)
     print("Created .env with new keys. Keep it private; it is not committed.")
+
+
+def cmd_init_real_env(args: argparse.Namespace) -> None:
+    """The settings for the real data on this computer: its own database (compose.real.yaml), new keys and
+    passwords, the built app served by the API, email off (reminders go by WhatsApp), backups outside the repo."""
+    env = API_DIR / ".env.real"
+    if env.exists():
+        sys.exit(".env.real already exists; it was not changed. Its keys decrypt the data: never replace them.")
+    owner_pw, app_pw = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+    backup_dir = Path(args.backup_dir) if args.backup_dir else Path.home() / "PropertyManagerBackups"
+    lines = [
+        "# The real data on this computer (docs/RUNBOOK.md). Private: never commit, share or paste it.",
+        "# Keep a copy somewhere safe (a password manager): without these keys the encrypted fields cannot be read,",
+        "# and a backup is of no use without them.",
+        "ENVIRONMENT=production",
+        f"REAL_DB_OWNER_PASSWORD={owner_pw}",
+        f"MIGRATION_DATABASE_URL=postgresql+psycopg://pm_owner:{owner_pw}@127.0.0.1:5433/pm",
+        f"DATABASE_URL=postgresql+psycopg://pm_app:{app_pw}@127.0.0.1:5433/pm",
+        *(f"{k}={v}" for k, v in generate_keys().items()),
+        f"FIRST_RUN_CODE={secrets.token_hex(4)}",
+        "EMAIL_BACKEND=none",
+        f"ADMIN_DIST={(API_DIR.parent / 'admin' / 'dist').as_posix()}",
+        f"BACKUP_DIR={backup_dir.as_posix()}",
+        "DB_CONTAINER=pm-real-db-1",
+    ]
+    env.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    env.chmod(0o600)
+    print("Created .env.real with new keys and passwords. Keep a copy somewhere safe; it is not committed.")
+
+
+def _backup_target():
+    from app.backup import Target
+    from app.config import get_settings
+
+    settings = get_settings()
+    url = make_url(settings.migration_database_url or "")
+    if not url.database or not url.username:
+        sys.exit("MIGRATION_DATABASE_URL is not set.")
+    return Target(container=settings.db_container, database=url.database, user=url.username)
+
+
+def cmd_backup(args: argparse.Namespace) -> None:
+    from datetime import datetime
+
+    from app.backup import BackupError, make_backup
+    from app.config import get_settings
+
+    settings = get_settings()
+    if not settings.backup_dir:
+        sys.exit("BACKUP_DIR is not set.")
+    try:
+        file = make_backup(_backup_target(), Path(settings.backup_dir), settings.backup_keep, datetime.now())
+    except BackupError as e:
+        sys.exit(str(e))
+    print(f"Backup written: {file.name} ({file.stat().st_size // 1024} KB).")
+
+
+def cmd_restore_check(args: argparse.Namespace) -> None:
+    from app.backup import BackupError, backups, restore_check
+    from app.config import get_settings
+
+    settings = get_settings()
+    if args.file:
+        file = Path(args.file)
+    else:
+        found = backups(Path(settings.backup_dir)) if settings.backup_dir else []
+        if not found:
+            sys.exit("No backup found in BACKUP_DIR.")
+        file = found[-1]
+    try:
+        counts = restore_check(_backup_target(), file)
+    except BackupError as e:
+        sys.exit(str(e))
+    print(f"Restore check passed for {file.name}: " + ", ".join(f"{k} {v}" for k, v in counts.items()) + ".")
 
 
 def cmd_setup(args: argparse.Namespace) -> None:
@@ -197,6 +277,13 @@ def main() -> None:
     p = sub.add_parser("seed-demo")
     p.add_argument("--org", required=True, help="organization id (an empty one)")
     p.set_defaults(run=cmd_seed_demo)
+    p = sub.add_parser("init-real-env")
+    p.add_argument("--backup-dir", help="where backups go; outside the repository (default: ~/PropertyManagerBackups)")
+    p.set_defaults(run=cmd_init_real_env)
+    sub.add_parser("backup").set_defaults(run=cmd_backup)
+    p = sub.add_parser("restore-check")
+    p.add_argument("--file", help="the backup to check (default: the newest in BACKUP_DIR)")
+    p.set_defaults(run=cmd_restore_check)
     p = sub.add_parser("run-reminders")
     p.add_argument("--date", help="run as if today were this day (YYYY-MM-DD; development only)")
     p.set_defaults(run=cmd_run_reminders)

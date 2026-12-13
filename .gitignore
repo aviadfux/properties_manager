@@ -20,6 +20,9 @@ coverage/
 .env
 .env.*
 !.env.example
+# Database backups hold personal data; they belong outside the repository (docs/RUNBOOK.md).
+*.dump
+*.partial
 
 # Private, company-specific material (never committed)
 private/

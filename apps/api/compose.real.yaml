@@ -1,0 +1,25 @@
+# The real data on this computer (docs/RUNBOOK.md): a PostgreSQL server of its own, apart from the
+# development one (compose.yaml), with its own volume, port and password. The password comes from
+# .env.real, which `app.cli init-real-env` creates and git ignores:
+#   docker compose -f compose.real.yaml --env-file .env.real up -d
+name: pm-real
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: pm_owner
+      POSTGRES_PASSWORD: ${REAL_DB_OWNER_PASSWORD:?run "python -m app.cli init-real-env" first}
+      POSTGRES_DB: pm
+    ports:
+      - "127.0.0.1:5433:5432" # reachable from this computer only
+    volumes:
+      - pm_real_db:/var/lib/postgresql/data
+    restart: unless-stopped # starts again with Docker Desktop
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pm_owner -d pm"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pm_real_db:

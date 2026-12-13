@@ -48,6 +48,10 @@ npm run test:watch  # re-runs the affected tests on every save
 npm run redact -- path/to/file.docx  # a copy without personal details, safe to share
 ```
 
+## Real data on this computer
+
+A separate database, the API serving the built app at http://localhost:8000, daily backups and reminders: step by step in [docs/RUNBOOK.md](docs/RUNBOOK.md).
+
 ## API (`apps/api`)
 
 Python (FastAPI, SQLAlchemy, Alembic) on PostgreSQL. The manager app uses it for signing in.

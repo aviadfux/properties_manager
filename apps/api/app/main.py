@@ -1,9 +1,11 @@
 """The API application. Run locally with:  uv run uvicorn app.main:app --reload"""
 
+from pathlib import Path
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -77,7 +79,28 @@ def create_app() -> FastAPI:
     app.include_router(contracts_router)
     app.include_router(payments_router)
     app.include_router(overview_router)
+    if settings.admin_dist:
+        _serve_admin(app, Path(settings.admin_dist))
     return app
+
+
+def _serve_admin(app: FastAPI, dist: Path) -> None:
+    """Serves the built manager app next to the API: its files, and index.html for the app's own addresses
+    (/customers/…), which the app routes in the browser. Registered last, so the API's routes come first."""
+    dist = dist.resolve()
+    index = dist / "index.html"
+    if not index.is_file():
+        raise RuntimeError(f"ADMIN_DIST has no index.html: build the app first (npm run build in apps/admin): {dist}")
+    app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def admin_app(path: str) -> FileResponse:
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "not_found")
+        file = (dist / path).resolve()
+        if path and file.is_file() and file.is_relative_to(dist):
+            return FileResponse(file)
+        return FileResponse(index)
 
 
 app = create_app()
