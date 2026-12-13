@@ -88,6 +88,22 @@ Added after the first review: professionals (trades, service regions, where they
 Repo, CI, environments (local / staging / production), auth with 2FA, organizations and roles, RLS, i18n + RTL shell, audit log, file storage, error monitoring, deployment pipeline. Security baseline from [SECURITY.md](SECURITY.md): encryption of identifiers at rest, security headers, logs without personal data, the Python port of the redaction rules.
 *Exit*: a user logs in with 2FA in Hebrew or English; the cross-organization isolation test (§10 #15) passes.
 
+### Go-live on this computer (decided 2026-12-13)
+
+Goal: the company works with its real data on this computer, in the browser, on PostgreSQL, with documents issued through Green Invoice (morning). In this order:
+
+| # | Step | What it gives |
+|---|---|---|
+| 1 | **Stage 5 — dashboard, to-do, search** (API) | "Needs attention" from real records: urgent issues, approvals, payments to verify, WhatsApp messages to send, paused requests past their review date, leases ending; collections and debts from real payment requests; global search |
+| 2 | **Stage 6 — the screens on the API** | `src/data/api.ts` calls the API (the sample implementation stays for tests and the demo); contract import from the server; payment requests: new request, record and verify a payment, pause / cancel, send, mark a WhatsApp message sent; reminder schedule; company settings; editing what an import created |
+| 3 | **Green Invoice (morning)** | The Managing Director enters the API key (id and secret) in the settings — stored encrypted, never shown again, sandbox or production; "test connection"; customers matched to Green Invoice clients (created when missing); an **invoice-receipt (320)** for a verified payment — a receipt (400) for an exempt dealer — issued from the app, never twice (outbox with a stable key, a check before any retry); number and link kept on the payment; failures in a visible list |
+| 4 | **VAT as a company setting** | Amounts before VAT (VAT added, as "plus VAT" in the agreements), amounts including VAT, or an exempt dealer (no VAT, receipts only); VAT rate in the settings. Set by the Managing Director; confirmed with the accountant |
+| 5 | **The real-data setup** | A separate database for real data, empty (demo data refused), with its own keys; first registration from the browser; daily backups (`pg_dump`) to a folder outside the repository and a tested restore; the reminder job and the backup scheduled with Windows Task Scheduler; a step-by-step guide (README) |
+
+Real data comes in by importing the company's contracts (management agreements and leases) and checking every value before saving; corrections by editing. Claude never reads the real data: the user runs and checks it.
+
+Not in this step: a hosted server and phone access (next), an email provider (until then email reminders fail visibly — send by WhatsApp), Excel import, the billing engine (Phase 2).
+
 ### Phase 1 — Operational core (≈2–3 weeks)
 Customers, properties (nested, with inherited ownership), ownerships and tenants over time, issues (lifecycle, assignment, professional, history — without quotes and approvals), professionals, property and customer history, form templates and document generation, leads pipeline with conversion, management agreements, leases (with options, guarantees), vendors, documents, tasks, global search, client and property cards, glossary-aligned naming.
 *Exit*: the 10 real properties can be entered by hand.

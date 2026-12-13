@@ -1084,3 +1084,71 @@ class ReminderRun(Api):
     prepared: int  # messages created by this run
     sent: int  # emails sent
     failed: int
+
+
+# ---------- overview: to-do, dashboard, search (spec §3) ----------
+
+
+class TodoItem(Api):
+    """One thing that needs a decision. Which fields are set depends on `kind`."""
+
+    kind: Literal["urgent_issue", "approval", "verify_payment", "lease_ending", "send_whatsapp", "review_paused"]
+    priority: int  # 0 most urgent
+    issue: IssueRow | None = None  # urgent_issue, approval
+    waiting_days: int | None = None  # approval
+    lease: LeaseRow | None = None  # lease_ending
+    payment: PaymentOut | None = None  # verify_payment
+    message: MessageOut | None = None  # send_whatsapp
+    customer: CustomerOut | None = None  # verify_payment, send_whatsapp, review_paused
+    request_id: uuid.UUID | None = None  # verify_payment, send_whatsapp, review_paused
+    request_number: int | None = None
+    review_date: date | None = None  # review_paused
+
+
+class CollectionsOut(Api):
+    month: date
+    due_minor: int
+    verified_minor: int
+    unverified_minor: int  # recorded, not yet verified: never counted as collected
+    updated_at: datetime
+
+
+class DebtBucket(Api):
+    bucket: Literal["0-30", "31-60", "61-90", "90+"]
+    amount_minor: int
+    customers: int
+
+
+class StatusCount(Api):
+    status: IssueStatus
+    count: int
+
+
+class IssueSummary(Api):
+    open: int
+    urgent: int
+    awaiting_approval: int
+    oldest_approval_days: int
+    by_status: list[StatusCount]
+
+
+class Occupancy(Api):
+    occupied: int
+    vacant: int
+
+
+class DashboardOut(Api):
+    """Parts the role may not read are null."""
+
+    collections: CollectionsOut | None
+    debt_aging: list[DebtBucket] | None
+    issues: IssueSummary | None
+    leases_ending: list[LeaseRow] | None
+    occupancy: Occupancy | None
+
+
+class SearchResult(Api):
+    kind: Literal["customer", "property", "tenant", "issue", "professional"]
+    id: uuid.UUID
+    label: str
+    sub: str

@@ -1,0 +1,303 @@
+{
+  "todo": [
+    {
+      "kind": "urgent_issue",
+      "priority": 0,
+      "id": "i1"
+    },
+    {
+      "kind": "urgent_issue",
+      "priority": 1,
+      "id": "i13"
+    },
+    {
+      "kind": "approval",
+      "priority": 2,
+      "id": "i2",
+      "waitingDays": 3
+    },
+    {
+      "kind": "approval",
+      "priority": 2,
+      "id": "i3",
+      "waitingDays": 5
+    },
+    {
+      "kind": "send_whatsapp",
+      "priority": 3,
+      "requestNumber": 2204,
+      "body": "Hello David Miller, a reminder: payment request no. 2204 for ₪2,000 is due on 8 Nov 2026. If you have already paid, thank you — please ignore this message. עוגן ניהול נכסים"
+    },
+    {
+      "kind": "lease_ending",
+      "priority": 4,
+      "id": "l1"
+    },
+    {
+      "kind": "lease_ending",
+      "priority": 4,
+      "id": "l4"
+    }
+  ],
+  "dashboard": {
+    "issues": {
+      "open": 11,
+      "urgent": 6,
+      "awaitingApproval": 2,
+      "oldestApprovalDays": 5,
+      "byStatus": [
+        {
+          "status": "new",
+          "count": 2
+        },
+        {
+          "status": "awaiting_approval",
+          "count": 2
+        },
+        {
+          "status": "scheduled",
+          "count": 2
+        },
+        {
+          "status": "in_progress",
+          "count": 1
+        },
+        {
+          "status": "awaiting_quote",
+          "count": 1
+        },
+        {
+          "status": "under_review",
+          "count": 1
+        },
+        {
+          "status": "awaiting_signoff",
+          "count": 1
+        },
+        {
+          "status": "approved",
+          "count": 1
+        }
+      ]
+    },
+    "leasesEnding": [
+      {
+        "id": "l1",
+        "daysLeft": 30
+      },
+      {
+        "id": "l4",
+        "daysLeft": 52
+      }
+    ],
+    "occupancy": {
+      "occupied": 11,
+      "vacant": 3
+    }
+  },
+  "search": {
+    "1042": [
+      {
+        "kind": "issue",
+        "id": "i1",
+        "label": "#1042 נזילה מתחת לכיור במטבח",
+        "sub": "הרצל 12"
+      }
+    ],
+    "כהן": [
+      {
+        "kind": "customer",
+        "id": "c1",
+        "label": "יוסי כהן",
+        "sub": "#101"
+      }
+    ],
+    "herzl": [],
+    "הרצל": [
+      {
+        "kind": "property",
+        "id": "p1",
+        "label": "הרצל 12 / 5",
+        "sub": "רמת גן"
+      },
+      {
+        "kind": "property",
+        "id": "p4",
+        "label": "סוקולוב 55",
+        "sub": "הרצליה"
+      }
+    ],
+    "052": [
+      {
+        "kind": "customer",
+        "id": "c1",
+        "label": "יוסי כהן",
+        "sub": "#101"
+      },
+      {
+        "kind": "customer",
+        "id": "c5",
+        "label": "רונית שפירא",
+        "sub": "#105"
+      },
+      {
+        "kind": "tenant",
+        "id": "t1",
+        "label": "נועה ברק",
+        "sub": "#501"
+      },
+      {
+        "kind": "tenant",
+        "id": "t6",
+        "label": "יעל ומשה דהן",
+        "sub": "#506"
+      },
+      {
+        "kind": "tenant",
+        "id": "t9",
+        "label": "סטודיו נגה עיצוב",
+        "sub": "#509"
+      },
+      {
+        "kind": "tenant",
+        "id": "t11",
+        "label": "אורי שלום",
+        "sub": "#511"
+      },
+      {
+        "kind": "professional",
+        "id": "pr1",
+        "label": "אינסטלציה ש.ב.",
+        "sub": "#301"
+      },
+      {
+        "kind": "professional",
+        "id": "pr2",
+        "label": "אורן החשמלאי",
+        "sub": "#302"
+      },
+      {
+        "kind": "professional",
+        "id": "pr5",
+        "label": "אבי המנעולן",
+        "sub": "#305"
+      },
+      {
+        "kind": "professional",
+        "id": "pr6",
+        "label": "שיפוצי גל",
+        "sub": "#306"
+      },
+      {
+        "kind": "professional",
+        "id": "pr7",
+        "label": "הדברה ירוקה",
+        "sub": "#307"
+      }
+    ],
+    "#10": [
+      {
+        "kind": "issue",
+        "id": "i16",
+        "label": "#1044 המעלית בבניין נעצרת בין קומות",
+        "sub": "המלאכה 8"
+      },
+      {
+        "kind": "issue",
+        "id": "i13",
+        "label": "#1043 מעלית תקועה בקומה 7",
+        "sub": "ז׳בוטינסקי 101"
+      },
+      {
+        "kind": "issue",
+        "id": "i1",
+        "label": "#1042 נזילה מתחת לכיור במטבח",
+        "sub": "הרצל 12"
+      },
+      {
+        "kind": "issue",
+        "id": "i2",
+        "label": "#1041 מזגן בחדר הישיבות לא מקרר",
+        "sub": "דרך מנחם בגין 132"
+      },
+      {
+        "kind": "issue",
+        "id": "i3",
+        "label": "#1040 תריס חשמלי תקוע",
+        "sub": "סוקולוב 55"
+      },
+      {
+        "kind": "issue",
+        "id": "i4",
+        "label": "#1039 Boiler not heating",
+        "sub": "כצנלסון 8"
+      },
+      {
+        "kind": "issue",
+        "id": "i5",
+        "label": "#1038 דלת הכניסה לא ננעלת",
+        "sub": "בן יהודה 40"
+      },
+      {
+        "kind": "issue",
+        "id": "i6",
+        "label": "#1037 רטיבות בקיר חדר השינה",
+        "sub": "ז׳בוטינסקי 101"
+      },
+      {
+        "kind": "issue",
+        "id": "i7",
+        "label": "#1036 תאורה במחסן מהבהבת",
+        "sub": "המלאכה 6"
+      },
+      {
+        "kind": "issue",
+        "id": "i8",
+        "label": "#1035 Dishwasher leaking",
+        "sub": "ויצמן 31"
+      },
+      {
+        "kind": "issue",
+        "id": "i9",
+        "label": "#1034 צביעה והכנה לשוכר הבא",
+        "sub": "סוקולוב 20"
+      },
+      {
+        "kind": "issue",
+        "id": "i10",
+        "label": "#1033 החלפת ברז באמבטיה",
+        "sub": "הרצל 12"
+      }
+    ],
+    "  ": [],
+    "חשמל": [
+      {
+        "kind": "professional",
+        "id": "pr2",
+        "label": "אורן החשמלאי",
+        "sub": "#302"
+      },
+      {
+        "kind": "issue",
+        "id": "i3",
+        "label": "#1040 תריס חשמלי תקוע",
+        "sub": "סוקולוב 55"
+      }
+    ],
+    "zz-nothing": [],
+    "תל": [
+      {
+        "kind": "property",
+        "id": "p2",
+        "label": "בן יהודה 40 / 12",
+        "sub": "תל אביב"
+      },
+      {
+        "kind": "property",
+        "id": "p3",
+        "label": "דרך מנחם בגין 132 / 1804",
+        "sub": "תל אביב"
+      }
+    ]
+  }
+}

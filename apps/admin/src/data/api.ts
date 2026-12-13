@@ -1151,6 +1151,7 @@ export function listTodo(): Promise<TodoItem[]> {
       .filter((l) => isCurrent(l))
       .map(toLeaseRow)
       .filter((l) => l.daysLeft <= 60)
+      .sort((a, b) => a.daysLeft - b.daysLeft)
       .map((l) => ({ kind: "lease_ending" as const, priority: 4, lease: l })),
     ...db.outgoingMessages
       .filter((m) => m.status === "ready")
@@ -1218,7 +1219,8 @@ export function search(term: string): Promise<SearchResult[]> {
     ...db.professionals
       .filter((p) => `${p.name} ${p.contactName ?? ""}`.toLowerCase().includes(q) || phoneHit(p.phone))
       .map((p) => ({ kind: "professional" as const, id: p.id, label: p.name, sub: `#${p.number}` })),
-    ...db.issues
+    ...[...db.issues]
+      .sort((a, b) => b.number - a.number) // newest first
       .filter((i) => String(i.number).includes(q.replace("#", "")) || i.title.toLowerCase().includes(q))
       .map((i) => ({ kind: "issue" as const, id: i.id, label: `#${i.number} ${i.title}`, sub: find(db.properties, i.propertyId).address })),
   ];
