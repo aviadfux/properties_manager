@@ -11,6 +11,7 @@ from app.auth.router import router as auth_router
 from app.config import get_settings
 from app.db.session import transaction
 from app.routers.agreements import router as agreements_router
+from app.routers.contracts import router as contracts_router
 from app.routers.customers import router as customers_router
 from app.routers.forms import router as forms_router
 from app.routers.issues import router as issues_router
@@ -71,6 +72,7 @@ def create_app() -> FastAPI:
     app.include_router(organization_router)
     app.include_router(forms_router)
     app.include_router(agreements_router)
+    app.include_router(contracts_router)
     return app
 
 

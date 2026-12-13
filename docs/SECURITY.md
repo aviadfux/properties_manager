@@ -56,7 +56,7 @@ While building (Claude Code, ChatGPT, any assistant): see §6.
 
 ## 3. Documents and files
 
-- Read where they are opened: the manager's browser now, the API later. Never sent to an outside service to be read or converted.
+- Read on our own systems only: the manager's browser, and the API (`/api/contracts/read`, `apps/api/app/core/documents.py`). Never sent to an outside service to be read or converted. The API reads the file in memory and keeps neither the file nor its text; the body is refused above 5 MB before it is read whole, Word XML is read with simple patterns (no XML parser, so no entity tricks), and each read is audited as `contract.read` with only the kind.
 - Accepted: `.docx` and `.txt` up to 5 MB (PDF later, read on the server). The Word reader checks the archive and stops at 20 MB of text (protection against zip bombs).
 - The text of an imported document is not stored; the original file goes to private storage (`file_id`), behind permission checks and time-limited links.
 - Imports never overwrite existing details; the user checks every value before it is saved.

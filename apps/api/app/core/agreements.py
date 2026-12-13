@@ -58,6 +58,21 @@ def _overlaps(a: Any, b: Any) -> bool:
     return a.start_date <= (b.end_date or FAR_FUTURE) and b.start_date <= (a.end_date or FAR_FUTURE)
 
 
+def find_matches(people: list[Any], *, tax_id: str | None = None, email: str | None = None, phone: str | None = None) -> list[dict[str, Any]]:
+    """People (customers or tenants) that look like the same person: same ID digits, email (any case), or
+    the last 9 digits of the phone. Strongest first: ID number, then email, then phone."""
+    matches = []
+    for c in people:
+        if tax_id and _digits(c.tax_id) and _digits(c.tax_id) == _digits(tax_id):
+            matches.append({"person": c, "by": "taxId"})
+        elif email and c.email and c.email.lower() == email.strip().lower():
+            matches.append({"person": c, "by": "email"})
+        elif phone and len(_digits(phone)) >= 9 and _digits(c.phone)[-9:] == _digits(phone)[-9:]:
+            matches.append({"person": c, "by": "phone"})
+    rank = {"taxId": 0, "email": 1, "phone": 2}
+    return sorted(matches, key=lambda m: rank[m["by"]])
+
+
 @dataclass
 class Terms:
     """An agreement before it is saved. `customer_id` is None for a customer the import is about to create."""
@@ -156,16 +171,7 @@ class Agreements:
 
     def customer_matches(self, *, tax_id: str | None = None, email: str | None = None, phone: str | None = None) -> list[dict[str, Any]]:
         """Existing customers that look like the same person or company (spec §2): ID number, then email, then phone."""
-        matches = []
-        for c in self.portfolio.customers:
-            if tax_id and _digits(c.tax_id) and _digits(c.tax_id) == _digits(tax_id):
-                matches.append({"customer": c, "by": "taxId"})
-            elif email and c.email and c.email.lower() == email.strip().lower():
-                matches.append({"customer": c, "by": "email"})
-            elif phone and len(_digits(phone)) >= 9 and _digits(c.phone)[-9:] == _digits(phone)[-9:]:
-                matches.append({"customer": c, "by": "phone"})
-        rank = {"taxId": 0, "email": 1, "phone": 2}
-        return sorted(matches, key=lambda m: rank[m["by"]])
+        return find_matches(self.portfolio.customers, tax_id=tax_id, email=email, phone=phone)
 
     def match_properties(self, addresses: list[str]) -> list[dict[str, Any]]:
         """The property each address in a document refers to, or None.

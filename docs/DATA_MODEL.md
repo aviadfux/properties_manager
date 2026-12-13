@@ -118,7 +118,7 @@ Links a tenant to a property over time.
 | Field | Type | Notes |
 |---|---|---|
 | `property_id` | FK Property | |
-| `tenant_id` | FK Tenant | Several tenants per lease = several rows |
+| `tenant_id` | FK Tenant | Several tenants per lease = several rows, each with the contract's full rent (billing must count the rows of one contract — same property, dates and rent — once) |
 | `start_date` | date | |
 | `end_date` | date | |
 | `monthly_rent_minor` | int | Used for percentage fees (spec §4) |
@@ -238,6 +238,11 @@ Files are recognized by content, not name (`apps/admin/src/data/documents.ts`): 
 **Checks** (`apps/admin/src/data/checks.ts`, enforced by the data layer, shown before saving): errors block saving — name, phone, email, start and end dates, fee range, a duplicate agreement (same customer, start date and properties); warnings ask for a look — ID check digit or a passport, an unusual fee, a property already under another agreement for the same period, recorded as someone else's, or not found, a possible duplicate customer. **Export check:** every generated agreement document is read back with the import rules and compared with its record, field by field; a Word file is read back before it is saved. Agreement templates must use the fields in `AGREEMENT_REQUIRED`; the editor lists any that are missing.
 
 Documents made from an agreement (FormTemplate context `agreement`; the main property's fields are available too): the **agreement** itself (`importable`: states every detail, checked against the record, imports back), a **power of attorney** (all current owners of the main property sign; appoints the company's representative; property with block and parcel), and a **price quote** (sent before signing, from a draft agreement). The import also reads the usual Israeli layout: parties as "בין … לבין" blocks (the designation "(להלן: …)" says which is the owner), the property in the recitals with its block and parcel, the term starting on signing, and fees such as "8.5% or ₪400, whichever is higher, plus VAT, at the start of each quarter".
+
+**Import from contracts on the server** (`apps/api/app/core/documents.py`, `contracts.py`, `imports.py`; ported from the screens' reader and checked against it with exported test texts and Word files): `POST /api/contracts/read` takes the file itself (`.docx` / `.txt`, 5 MB) and `/api/contracts/read-text` takes text; `kind` is `agreement` or `lease`. The answer holds the values found, matching customers or tenants, the property (matched, or offered as a new one with block, parcel, unit, address and city) and the checks. Nothing is saved by reading.
+- `POST /api/agreements/import` (with `/check`): the owner, **co-owners** (each checked like a customer; shares equal unless given, must add up to 100), **new properties** created in document order, the agreement, and ownership rows — only for properties that have no current owners.
+- `POST /api/leases/import` (with `/check`): tenants (existing ones get only their empty details filled), a new property if needed, and one Lease row per tenant. Errors: no tenant, missing or reversed dates, missing or impossible rent. Warnings: a possible duplicate tenant, a property with parts or already let for those dates, a landlord who is not a current owner.
+- Permissions: agreements need `agreements_write`; leases need `leases_write` and `tenants_write`, plus `properties_write` for a new property.
 
 ### FormTemplate
 A template for a printable document (handover protocol, work order…) or for a message (payment request, reminder).

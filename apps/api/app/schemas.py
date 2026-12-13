@@ -708,8 +708,32 @@ class ImportCustomerIn(Api):
     billing_address: str | None = Field(default=None, max_length=300)
 
 
+class PropertyRefIn(Api):
+    """A property of a contract: an existing one (`id`), or a new one to create with the import (`new`)."""
+
+    id: uuid.UUID | None = None
+    new: PropertyIn | None = None
+
+    @model_validator(mode="after")
+    def _check(self):
+        if (self.id is None) == (self.new is None):
+            raise ValueError("give either id or new")
+        return self
+
+
 class ImportTermsIn(AgreementTermsIn):
     file_name: str | None = Field(default=None, max_length=255)  # the document's name; never its text
+    # In the document's order, the main property first; when given, it replaces property_ids.
+    properties: list[PropertyRefIn] | None = Field(default=None, max_length=500)
+
+
+Share = Annotated[Decimal, Field(gt=0, le=100, max_digits=5, decimal_places=2)]
+
+
+class CoOwnerIn(Api):
+    customer: "ImportCustomerIn"
+    existing_customer_id: uuid.UUID | None = None
+    share_percent: Share | None = None  # empty: equal shares
 
 
 class AgreementImportIn(Api):
@@ -717,6 +741,12 @@ class AgreementImportIn(Api):
     existing_customer_id: uuid.UUID | None = None  # link to this customer instead of creating one
     agreement: ImportTermsIn
     unmatched_addresses: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=100)
+    co_owners: list[CoOwnerIn] = Field(default_factory=list, max_length=20)
+    owner_share_percent: Share | None = None  # empty: equal shares with the co-owners
+    # Record who owns the agreement's properties, from `ownership_start` (the agreement's start when empty).
+    # Only for properties without owners: an existing owner is never replaced by an import.
+    record_ownership: bool = True
+    ownership_start: date | None = None
 
 
 class ImportResult(Api):
@@ -724,6 +754,116 @@ class ImportResult(Api):
     agreement_id: uuid.UUID
     created: bool
     filled: list[str]  # the existing customer's empty details the import filled in: taxId, email, billingAddress
+    co_owner_ids: list[uuid.UUID] = []
+    created_property_ids: list[uuid.UUID] = []
+    ownerships_created: int = 0
+    properties_with_owners: list[uuid.UUID] = []  # already had owners: left as they were
+
+
+class ImportTenantIn(Api):
+    kind: PartyKind
+    name: str = Field(max_length=200)
+    phone: str = Field(max_length=40)
+    preferred_language: Language = Language.he
+    tax_id: str | None = Field(default=None, max_length=20)
+    email: str | None = Field(default=None, max_length=320)
+
+
+class LeaseTenantIn(Api):
+    tenant: ImportTenantIn
+    existing_tenant_id: uuid.UUID | None = None  # link to this tenant instead of creating one
+
+
+class LandlordIn(Api):
+    """The landlord as the lease names them: compared with the property's owners, never saved."""
+
+    name: str | None = Field(default=None, max_length=200)
+    tax_id: str | None = Field(default=None, max_length=20)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=320)
+
+
+class LeaseImportIn(Api):
+    tenants: list[LeaseTenantIn] = Field(max_length=10)
+    property: PropertyRefIn
+    start_date: date | None = None
+    end_date: date | None = None
+    monthly_rent_minor: int | None = None  # agorot; each tenant's row carries the contract's rent
+    landlord: LandlordIn | None = None
+    file_name: str | None = Field(default=None, max_length=255)
+
+
+class LeaseImportResult(Api):
+    property_id: uuid.UUID
+    property_created: bool
+    tenant_ids: list[uuid.UUID]
+    created: list[bool]  # per tenant: created, or an existing tenant
+    filled: list[list[str]]  # per tenant: the existing tenant's empty details the import filled in
+    lease_ids: list[uuid.UUID]
+
+
+# ---------- reading a contract ----------
+
+
+class ContractTextIn(Api):
+    text: str = Field(min_length=1, max_length=300_000)
+    kind: Literal["auto", "agreement", "lease"] = "auto"
+
+
+class FoundOut(Api):
+    """A value read from the document, with the line it came from: "label" after "Name:", "pattern" from free text (check it)."""
+
+    value: str | int | float | bool
+    line: str
+    how: Literal["label", "pattern"]
+
+
+class PersonMatch(Api):
+    id: uuid.UUID
+    number: int
+    name: str
+    by: Literal["taxId", "email", "phone"]
+
+
+class PersonReading(Api):
+    kind: FoundOut
+    name: FoundOut | None = None
+    tax_id: FoundOut | None = None
+    phone: FoundOut | None = None
+    email: FoundOut | None = None
+    address: FoundOut | None = None
+    billing_address: FoundOut | None = None
+    matches: list[PersonMatch]  # existing customers (owners) or tenants that look like the same person
+
+
+class PropertyReading(Api):
+    text: FoundOut
+    property: PropertyOut | None = None  # the existing property it refers to
+    parts: dict[str, str | int | float]  # to create it when there is none: address, unit, city, block, parcel, floor, rooms
+
+
+class AgreementReading(Api):
+    language: Language
+    customer: PersonReading
+    co_owners: list[PersonReading]
+    terms: dict[str, FoundOut]  # startDate, endDate, feeModel, feePercent, feeMinor, plusVat, billingFrequency, approvalThresholdMinor
+    properties: list[PropertyReading]
+    warnings: list[str]
+
+
+class LeaseReading(Api):
+    language: Language
+    tenants: list[PersonReading]
+    landlord: PersonReading | None = None
+    terms: dict[str, FoundOut]  # startDate, endDate, monthlyRentMinor
+    properties: list[PropertyReading]
+    warnings: list[str]
+
+
+class ContractReading(Api):
+    kind: Literal["agreement", "lease"]
+    agreement: AgreementReading | None = None
+    lease: LeaseReading | None = None
 
 
 class SignIn(Api):
@@ -793,3 +933,4 @@ class CustomerMatch(Api):
 class PropertyMatch(Api):
     text: str
     property: PropertyOut | None = None
+

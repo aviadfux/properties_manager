@@ -11,6 +11,7 @@ in the browser (apps/admin/src/data/agreements.ts); its file goes to private fil
 
 import re
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -19,7 +20,8 @@ from app.auth.deps import Ctx, require
 from app.core.agreements import Agreements, Terms
 from app.core.checks import Check, has_errors, normalize_phone
 from app.core.formatting import Locale
-from app.db.models import AgreementProperty, AgreementSource, Customer, ManagementAgreement
+from app.core.imports import Imports, equal_shares
+from app.db.models import AgreementProperty, AgreementSource, Customer, ManagementAgreement, Ownership, Property
 from app.numbering import next_number
 from app.permissions import Permission, allowed
 from app.routers.common import get_or_404, record
@@ -34,8 +36,10 @@ from app.schemas import (
     CustomerMatch,
     CustomerMatchIn,
     ImportResult,
+    PropertyIn,
     PropertyMatch,
     PropertyMatchIn,
+    PropertyRefIn,
     SignIn,
 )
 from app.security import crypto
@@ -75,7 +79,14 @@ def _refuse(checks: list[Check]) -> None:
         raise HTTPException(422, {"code": "checks_failed", "checks": [views.check(c).model_dump(by_alias=True) for c in checks]})
 
 
-def _add(ctx: Ctx, body: AgreementTermsIn, customer_id: uuid.UUID, source: AgreementSource, file_name: str | None = None) -> ManagementAgreement:
+def _add(
+    ctx: Ctx,
+    body: AgreementTermsIn,
+    customer_id: uuid.UUID,
+    source: AgreementSource,
+    file_name: str | None = None,
+    property_ids: list[uuid.UUID] | None = None,
+) -> ManagementAgreement:
     if body.start_date is None:  # already refused by the checks; for the type checker
         raise HTTPException(422, "start_missing")
     a = ManagementAgreement(
@@ -97,7 +108,7 @@ def _add(ctx: Ctx, body: AgreementTermsIn, customer_id: uuid.UUID, source: Agree
     )
     ctx.db.add(a)
     ctx.db.flush()
-    for position, pid in enumerate(dict.fromkeys(body.property_ids)):
+    for position, pid in enumerate(dict.fromkeys(body.property_ids if property_ids is None else property_ids)):
         ctx.db.add(AgreementProperty(organization_id=ctx.organization_id, agreement_id=a.id, property_id=pid, position=position))
     ctx.db.flush()
     return a
@@ -182,7 +193,7 @@ def sign_agreement(agreement_id: uuid.UUID, body: SignIn, ctx: Ctx = Depends(req
 def customer_matches(body: CustomerMatchIn, ctx: Ctx = Depends(require(Permission.agreements_write))) -> list[CustomerMatch]:
     """Existing customers that look like the owner in the document (spec §2: possible-duplicate warning)."""
     matches = _load(ctx).customer_matches(tax_id=body.tax_id, email=body.email, phone=body.phone)
-    return [CustomerMatch(customer=views.customer(m["customer"]), by=m["by"]) for m in matches]
+    return [CustomerMatch(customer=views.customer(m["person"]), by=m["by"]) for m in matches]
 
 
 @router.post("/property-matches")
@@ -194,12 +205,48 @@ def property_matches(body: PropertyMatchIn, ctx: Ctx = Depends(require(Permissio
     ]
 
 
+def _existing_ids(body: AgreementImportIn) -> list[uuid.UUID]:
+    refs = body.agreement.properties
+    return [r.id for r in refs if r.id] if refs is not None else list(body.agreement.property_ids)
+
+
+def _new_properties(body: AgreementImportIn) -> list[PropertyIn]:
+    return [r.new for r in body.agreement.properties or [] if r.new]
+
+
+def _shares(body: AgreementImportIn) -> tuple[list[Decimal] | None, list[Check]]:
+    """The owners' shares, owner first: as given, or equal when none is given."""
+    if not body.record_ownership:
+        return None, []
+    given = [body.owner_share_percent, *(o.share_percent for o in body.co_owners)]
+    if all(s is None for s in given):
+        return equal_shares(len(given)), []
+    if any(s is None for s in given):
+        return None, [Check("share_missing", "error")]
+    return [s for s in given if s is not None], []
+
+
 def _import_checks(ag: Agreements, body: AgreementImportIn) -> list[Check]:
-    _known(ag, body.existing_customer_id, body.agreement.property_ids)
+    existing = _existing_ids(body)
+    _known(ag, body.existing_customer_id, existing)
+    for o in body.co_owners:
+        _known(ag, o.existing_customer_id, [])
+    for new in _new_properties(body):
+        if new.parent_id and new.parent_id not in ag.portfolio.property:
+            raise HTTPException(422, "unknown_parent")
     c = body.customer
     fields = {"name": c.name, "phone": c.phone, "email": c.email, "tax_id": c.tax_id}
     is_new = body.existing_customer_id is None
-    return ag.import_checks(_terms(body.agreement, body.existing_customer_id), fields, is_new=is_new, unmatched=list(body.unmatched_addresses))
+    terms = _terms(body.agreement, body.existing_customer_id)
+    terms.property_ids = existing
+    checks = ag.import_checks(terms, fields, is_new=is_new, unmatched=list(body.unmatched_addresses))
+    imports = Imports(ag)
+    shares, share_checks = _shares(body)
+    checks += imports.new_property_checks(_new_properties(body)) + imports.co_owner_checks(body.co_owners, shares) + share_checks
+    linked = [i for i in (body.existing_customer_id, *(o.existing_customer_id for o in body.co_owners)) if i]
+    if len(linked) != len(set(linked)):
+        checks.append(Check("same_person_twice", "error"))
+    return checks
 
 
 @router.post("/import/check")
@@ -208,53 +255,112 @@ def check_import(body: AgreementImportIn, ctx: Ctx = Depends(require(Permission.
     return [views.check(c) for c in _import_checks(_load(ctx), body)]
 
 
-@router.post("/import", status_code=201)
-def import_agreement(body: AgreementImportIn, ctx: Ctx = Depends(require(Permission.agreements_write))) -> ImportResult:
-    """Saves what was read from an agreement after a person checked it: a new customer, or the existing
-    one with only its empty details filled in (an import never overwrites what is there), and the agreement."""
-    ag = _load(ctx)
-    _refuse(_import_checks(ag, body))
-    c = body.customer
-    # Saved as the system stores them: E.164 phone, digits-only ID, lower-case email, trimmed text.
+def save_person(ctx: Ctx, model: type, c, existing_id: uuid.UUID | None, *, counter: str) -> tuple:
+    """A person from a contract: a new customer or tenant, or the existing one with only its empty details
+    filled in (an import never overwrites what is there). Returns (row, created, filled fields)."""
+    entity = model.__tablename__.rstrip("s")
     details = {
         "name": re.sub(r"\s+", " ", c.name.strip()),
         "phone": normalize_phone(c.phone),
         "tax_id": re.sub(r"[\s-]", "", c.tax_id or "") or None,
         "email": (c.email or "").strip().lower() or None,
-        "billing_address": (c.billing_address or "").strip() or None,
+        "billing_address": (getattr(c, "billing_address", None) or "").strip() or None,
     }
-    filled: list[str] = []
-    if body.existing_customer_id:
-        customer = get_or_404(ctx, Customer, body.existing_customer_id)
-        for key, camel in (("tax_id", "taxId"), ("email", "email"), ("billing_address", "billingAddress")):
-            if not getattr(customer, key) and details[key]:
+    fillable = [("tax_id", "taxId"), ("email", "email")] + ([("billing_address", "billingAddress")] if model is Customer else [])
+    if existing_id:
+        row = get_or_404(ctx, model, existing_id)
+        filled: list[str] = []
+        for key, camel in fillable:
+            if not getattr(row, key) and details[key]:
                 if key == "tax_id":
-                    customer.tax_id, customer.tax_id_index = crypto.tax_id_fields(details["tax_id"])
-                    _refuse_duplicate(ctx, customer.tax_id_index, except_id=customer.id)
+                    row.tax_id, row.tax_id_index = crypto.tax_id_fields(details["tax_id"])
+                    if model is Customer:
+                        _refuse_duplicate(ctx, row.tax_id_index, except_id=row.id)
                 else:
-                    setattr(customer, key, details[key])
+                    setattr(row, key, details[key])
                 filled.append(camel)
         if filled:
-            record(ctx, "customer.update", "customer", customer.id, sorted(filled))
-    else:
-        tax_id, tax_id_index = crypto.tax_id_fields(details["tax_id"])
+            record(ctx, f"{entity}.update", entity, row.id, sorted(filled))
+        return row, False, filled
+    tax_id, tax_id_index = crypto.tax_id_fields(details["tax_id"])
+    values = {
+        "organization_id": ctx.organization_id,
+        "number": next_number(ctx.db, ctx.organization_id, counter),
+        "kind": c.kind,
+        "name": details["name"],
+        "tax_id": tax_id,
+        "tax_id_index": tax_id_index,
+        "phone": details["phone"],
+        "email": details["email"],
+        "preferred_language": c.preferred_language,
+    }
+    if model is Customer:
         _refuse_duplicate(ctx, tax_id_index)
-        customer = Customer(
-            organization_id=ctx.organization_id,
-            number=next_number(ctx.db, ctx.organization_id, "customer"),
-            kind=c.kind,
-            name=details["name"],
-            tax_id=tax_id,
-            tax_id_index=tax_id_index,
-            phone=details["phone"],
-            email=details["email"],
-            billing_address=details["billing_address"],
-            preferred_language=c.preferred_language,
-            preferred_channel="email" if details["email"] else "whatsapp",
-        )
-        ctx.db.add(customer)
-        ctx.db.flush()
-        record(ctx, "customer.create", "customer", customer.id)
-    a = _add(ctx, body.agreement, customer.id, AgreementSource.imported, body.agreement.file_name)
+        values |= {"billing_address": details["billing_address"], "preferred_channel": "email" if details["email"] else "whatsapp"}
+    row = model(**values)
+    ctx.db.add(row)
+    ctx.db.flush()
+    record(ctx, f"{entity}.create", entity, row.id)
+    return row, True, []
+
+
+def create_property(ctx: Ctx, new: PropertyIn) -> Property:
+    prop = Property(**new.model_dump(), organization_id=ctx.organization_id, number=next_number(ctx.db, ctx.organization_id, "property"))
+    ctx.db.add(prop)
+    ctx.db.flush()
+    record(ctx, "property.create", "property", prop.id)
+    return prop
+
+
+@router.post("/import", status_code=201)
+def import_agreement(body: AgreementImportIn, ctx: Ctx = Depends(require(Permission.agreements_write))) -> ImportResult:
+    """Saves what was read from an agreement after a person checked it: the owner (new, or an existing customer
+    with only its empty details filled in), the co-owners, new properties, the agreement, and who owns what."""
+    ag = _load(ctx)
+    _refuse(_import_checks(ag, body))
+    shares, _ = _shares(body)
+
+    # The properties in the document's order: existing ones, and new ones created now.
+    created: list[uuid.UUID] = []
+    parent_of: dict[uuid.UUID, uuid.UUID | None] = {}  # a new property inside an existing one
+    property_ids: list[uuid.UUID] = []
+    refs = body.agreement.properties
+    for ref in refs if refs is not None else [PropertyRefIn(id=pid) for pid in body.agreement.property_ids]:
+        if ref.new:
+            prop = create_property(ctx, ref.new)
+            created.append(prop.id)
+            parent_of[prop.id] = ref.new.parent_id
+            property_ids.append(prop.id)
+        elif ref.id:
+            property_ids.append(ref.id)
+
+    customer, is_new, filled = save_person(ctx, Customer, body.customer, body.existing_customer_id, counter="customer")
+    co_owners = [save_person(ctx, Customer, o.customer, o.existing_customer_id, counter="customer")[0] for o in body.co_owners]
+    a = _add(ctx, body.agreement, customer.id, AgreementSource.imported, body.agreement.file_name, property_ids)
     record(ctx, "agreement.import", "agreement", a.id)
-    return ImportResult(customer_id=customer.id, agreement_id=a.id, created=body.existing_customer_id is None, filled=filled)
+
+    # Who owns what — only where nobody is recorded as owner yet (directly or through a larger property).
+    made, kept = 0, []
+    if shares is not None:
+        start = body.ownership_start or body.agreement.start_date
+        for pid in dict.fromkeys(property_ids):
+            source = parent_of[pid] if pid in parent_of else pid
+            if source and ag.portfolio.effective_ownerships(source)[0]:
+                kept.append(pid)
+                continue
+            for owner, share in zip((customer, *co_owners), shares, strict=True):
+                o = Ownership(organization_id=ctx.organization_id, customer_id=owner.id, property_id=pid, share_percent=share, start_date=start)
+                ctx.db.add(o)
+                ctx.db.flush()
+                record(ctx, "ownership.create", "ownership", o.id)
+                made += 1
+    return ImportResult(
+        customer_id=customer.id,
+        agreement_id=a.id,
+        created=is_new,
+        filled=filled,
+        co_owner_ids=[c.id for c in co_owners],
+        created_property_ids=created,
+        ownerships_created=made,
+        properties_with_owners=kept,
+    )
