@@ -164,6 +164,55 @@ class AgreementSource(enum.StrEnum):
     imported = "imported"  # read from an existing document
 
 
+class RequestState(enum.StrEnum):
+    """What is stored on a payment request. "partially_paid" and "paid" are derived from verified payments
+    (app/core/collections.py), so a payment and the request's status can never disagree."""
+
+    scheduled = "scheduled"  # not sent yet
+    sent = "sent"
+    paused = "paused"  # a dispute: reminders stop until resumed (spec §5)
+    cancelled = "cancelled"
+
+
+class ReminderAnchor(enum.StrEnum):
+    issue_date = "issue_date"  # issue_date + 0 is the payment request itself
+    due_date = "due_date"
+
+
+class RuleChannel(enum.StrEnum):
+    preferred = "preferred"  # the customer's preferred channel
+    whatsapp = "whatsapp"
+    email = "email"
+
+
+class MessageChannel(enum.StrEnum):
+    whatsapp = "whatsapp"
+    email = "email"
+
+
+class MessageStatus(enum.StrEnum):
+    # WhatsApp is not integrated: a WhatsApp message is "ready" until the user sends it by hand from a
+    # pre-filled chat. An email is "queued" in the same transaction and sent right after (outbox).
+    ready = "ready"
+    queued = "queued"
+    sent = "sent"
+    delivered = "delivered"
+    failed = "failed"
+    # Prepared but never sent: the request was paid, paused or cancelled, or a newer message replaced it.
+    withdrawn = "withdrawn"
+
+
+class PaymentStatus(enum.StrEnum):
+    pending = "pending"  # recorded, waiting for verification: does not count yet (spec §5)
+    verified = "verified"
+    rejected = "rejected"
+
+
+class PaymentMethod(enum.StrEnum):
+    bank_transfer = "bank_transfer"
+    other = "other"
+
+
 # ---------- organizations and identity ----------
 
 
@@ -586,4 +635,122 @@ class AgreementProperty(OrgRow, Base):
             org_fk("property_id", "properties", "fk_agreement_properties_property"),
             UniqueConstraint("agreement_id", "property_id"),
             UniqueConstraint("agreement_id", "position"),
+        )
+
+
+# ---------- payment requests, payments and messages (spec §5) ----------
+
+
+class ReminderRule(OrgRow, Base):
+    """One step of the reminder schedule: days relative to the issue or due date (-3 = three days before)."""
+
+    __tablename__ = "reminder_rules"
+
+    anchor: Mapped[ReminderAnchor] = mapped_column(enum_column(ReminderAnchor))
+    offset_days: Mapped[int] = mapped_column(SmallInteger)
+    channel: Mapped[RuleChannel] = mapped_column(enum_column(RuleChannel))
+    template_id: Mapped[uuid.UUID] = mapped_column()
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            org_fk("template_id", "form_templates"),
+            CheckConstraint("offset_days BETWEEN -60 AND 120", name="offset_range"),
+        )
+
+
+class PaymentRequest(OrgRow, Base):
+    """A demand for payment sent to a customer. Amounts are fixed once created: a wrong request is
+    cancelled and a new one made (financial records are corrected by new entries, spec §5)."""
+
+    __tablename__ = "payment_requests"
+
+    number: Mapped[int] = mapped_column(Integer)
+    customer_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    property_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    description: Mapped[str] = mapped_column(String(300))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3), default="ILS")
+    issue_date: Mapped[date] = mapped_column(Date)  # when it is sent
+    due_date: Mapped[date] = mapped_column(Date)
+    state: Mapped[RequestState] = mapped_column(enum_column(RequestState), default=RequestState.scheduled)
+    paused_reason: Mapped[str | None] = mapped_column(String(300))
+    review_date: Mapped[date | None] = mapped_column(Date)  # when a paused request is looked at again
+    cancelled_reason: Mapped[str | None] = mapped_column(String(300))
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            UniqueConstraint("organization_id", "number"),
+            org_fk("customer_id", "customers"),
+            org_fk("property_id", "properties"),
+            CheckConstraint("amount_minor > 0", name="amount_positive"),
+            CheckConstraint("due_date >= issue_date", name="dates_in_order"),
+            CheckConstraint("state <> 'paused' OR paused_reason IS NOT NULL", name="paused_with_reason"),
+        )
+
+
+class Payment(OrgRow, Base):
+    """Money received against a request, recorded by an employee and counted only once verified.
+
+    The API may add rows and change only the verification columns (column-level grant in the migration):
+    the amount, date and request of a payment never change. A mistake is rejected, and recorded again.
+    """
+
+    __tablename__ = "payments"
+
+    payment_request_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    paid_on: Mapped[date] = mapped_column(Date)
+    method: Mapped[PaymentMethod] = mapped_column(enum_column(PaymentMethod))
+    note: Mapped[str | None] = mapped_column(String(300))
+    recorded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[PaymentStatus] = mapped_column(enum_column(PaymentStatus), default=PaymentStatus.pending)
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    rejected_reason: Mapped[str | None] = mapped_column(String(300))
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            org_fk("payment_request_id", "payment_requests"),
+            CheckConstraint("amount_minor > 0", name="amount_positive"),
+            CheckConstraint("(status = 'pending') = (decided_at IS NULL)", name="decided_when_done"),
+            CheckConstraint("status <> 'rejected' OR rejected_reason IS NOT NULL", name="rejected_with_reason"),
+        )
+
+
+class OutgoingMessage(OrgRow, Base):
+    """A payment request or reminder as sent: the text is kept exactly as it went out (spec §5, §8).
+
+    The API may add rows and change only the delivery columns. One message per rule and request makes
+    the reminder job idempotent; messages sent by hand have no rule.
+    """
+
+    __tablename__ = "outgoing_messages"
+
+    payment_request_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    customer_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    rule_id: Mapped[uuid.UUID | None] = mapped_column()
+    template_id: Mapped[uuid.UUID | None] = mapped_column()
+    channel: Mapped[MessageChannel] = mapped_column(enum_column(MessageChannel))
+    to: Mapped[str] = mapped_column(String(320))  # the phone (E.164) or email it went to
+    subject: Mapped[str | None] = mapped_column(String(200))  # email only
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[MessageStatus] = mapped_column(enum_column(MessageStatus))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))  # empty: the reminder job
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(SmallInteger, default=0)
+    error: Mapped[str | None] = mapped_column(String(64))  # a code, never the provider's text (it may quote the address)
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            org_fk("payment_request_id", "payment_requests", "fk_outgoing_messages_payment_request"),
+            org_fk("customer_id", "customers"),
+            org_fk("rule_id", "reminder_rules"),
+            org_fk("template_id", "form_templates"),
+            UniqueConstraint("payment_request_id", "rule_id"),
+            Index("ix_outgoing_messages_status", "organization_id", "status"),
         )

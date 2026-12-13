@@ -1,0 +1,723 @@
+{
+  "order": {
+    "all": [
+      "rq6",
+      "rq7",
+      "rq1",
+      "rq2",
+      "rq3",
+      "rq4",
+      "rq5"
+    ],
+    "open": [
+      "rq6",
+      "rq7",
+      "rq1",
+      "rq2",
+      "rq4",
+      "rq5"
+    ],
+    "overdue": [
+      "rq6",
+      "rq7",
+      "rq1",
+      "rq2"
+    ]
+  },
+  "rows": {
+    "rq6": {
+      "status": "sent",
+      "paidMinor": 0,
+      "balanceMinor": 95000,
+      "overdueDays": 30,
+      "nextReminder": null,
+      "messages": [
+        {
+          "ruleId": "r5",
+          "channel": "whatsapp",
+          "to": "+972585678901",
+          "body": "שלום אבי ורחל פרץ, דרישת תשלום מס׳ 2190 (דמי ניהול – ז׳בוטינסקי 101, סוקולוב 20) עדיין פתוחה. יתרה לתשלום: ‏950 ‏₪, מועד התשלום היה 6 באוק׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-20T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r4",
+          "channel": "whatsapp",
+          "to": "+972585678901",
+          "body": "שלום אבי ורחל פרץ, דרישת תשלום מס׳ 2190 (דמי ניהול – ז׳בוטינסקי 101, סוקולוב 20) עדיין פתוחה. יתרה לתשלום: ‏950 ‏₪, מועד התשלום היה 6 באוק׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-13T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r3",
+          "channel": "whatsapp",
+          "to": "+972585678901",
+          "body": "שלום אבי ורחל פרץ, תזכורת: דרישת תשלום מס׳ 2190 בסך ‏950 ‏₪ לתשלום עד 6 באוק׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-06T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r2",
+          "channel": "whatsapp",
+          "to": "+972585678901",
+          "body": "שלום אבי ורחל פרץ, תזכורת: דרישת תשלום מס׳ 2190 בסך ‏950 ‏₪ לתשלום עד 6 באוק׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-03T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r1",
+          "channel": "whatsapp",
+          "to": "+972585678901",
+          "body": "שלום אבי ורחל פרץ,\nמצורפת דרישת תשלום מס׳ 2190 עבור דמי ניהול – ז׳בוטינסקי 101, סוקולוב 20.\nסכום לתשלום: ‏950 ‏₪, עד 6 באוק׳ 2026.\nלהעברה: בנק 12, סניף 345, חשבון 678901.\nתודה, עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-09-26T06:00:00.000Z"
+        }
+      ],
+      "ready": null
+    },
+    "rq7": {
+      "status": "paused",
+      "paidMinor": 0,
+      "balanceMinor": 240000,
+      "overdueDays": 15,
+      "nextReminder": null,
+      "messages": [
+        {
+          "ruleId": "r3",
+          "channel": "whatsapp",
+          "to": "+972585678901",
+          "body": "שלום אבי ורחל פרץ, תזכורת: דרישת תשלום מס׳ 2191 בסך ‏2,400 ‏₪ לתשלום עד 21 באוק׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-21T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r2",
+          "channel": "whatsapp",
+          "to": "+972585678901",
+          "body": "שלום אבי ורחל פרץ, תזכורת: דרישת תשלום מס׳ 2191 בסך ‏2,400 ‏₪ לתשלום עד 21 באוק׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-18T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r1",
+          "channel": "whatsapp",
+          "to": "+972585678901",
+          "body": "שלום אבי ורחל פרץ,\nמצורפת דרישת תשלום מס׳ 2191 עבור צביעה והכנה לשוכר – סוקולוב 20.\nסכום לתשלום: ‏2,400 ‏₪, עד 21 באוק׳ 2026.\nלהעברה: בנק 12, סניף 345, חשבון 678901.\nתודה, עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-11T06:00:00.000Z"
+        }
+      ],
+      "ready": null
+    },
+    "rq1": {
+      "status": "sent",
+      "paidMinor": 0,
+      "balanceMinor": 120000,
+      "overdueDays": 2,
+      "nextReminder": {
+        "date": "2026-11-10",
+        "channel": "whatsapp",
+        "templateName": "תזכורת על תשלום באיחור"
+      },
+      "messages": [
+        {
+          "ruleId": "r3",
+          "channel": "whatsapp",
+          "to": "+972521234567",
+          "body": "שלום יוסי כהן, תזכורת: דרישת תשלום מס׳ 2201 בסך ‏1,200 ‏₪ לתשלום עד 3 בנוב׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-11-03T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r2",
+          "channel": "whatsapp",
+          "to": "+972521234567",
+          "body": "שלום יוסי כהן, תזכורת: דרישת תשלום מס׳ 2201 בסך ‏1,200 ‏₪ לתשלום עד 3 בנוב׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-31T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r1",
+          "channel": "whatsapp",
+          "to": "+972521234567",
+          "body": "שלום יוסי כהן,\nמצורפת דרישת תשלום מס׳ 2201 עבור דמי ניהול – הרצל 12, ביאליק 17.\nסכום לתשלום: ‏1,200 ‏₪, עד 3 בנוב׳ 2026.\nלהעברה: בנק 12, סניף 345, חשבון 678901.\nתודה, עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-24T06:00:00.000Z"
+        }
+      ],
+      "ready": null
+    },
+    "rq2": {
+      "status": "partially_paid",
+      "paidMinor": 20000,
+      "balanceMinor": 42000,
+      "overdueDays": 2,
+      "nextReminder": {
+        "date": "2026-11-10",
+        "channel": "email",
+        "templateName": "תזכורת על תשלום באיחור"
+      },
+      "messages": [
+        {
+          "ruleId": "r3",
+          "channel": "email",
+          "to": "merav@example.com",
+          "body": "שלום מירב אברהם, תזכורת: דרישת תשלום מס׳ 2202 בסך ‏420 ‏₪ לתשלום עד 3 בנוב׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "delivered",
+          "at": "2026-11-03T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r2",
+          "channel": "email",
+          "to": "merav@example.com",
+          "body": "שלום מירב אברהם, תזכורת: דרישת תשלום מס׳ 2202 בסך ‏420 ‏₪ לתשלום עד 3 בנוב׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "delivered",
+          "at": "2026-10-31T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r1",
+          "channel": "email",
+          "to": "merav@example.com",
+          "body": "שלום מירב אברהם,\nמצורפת דרישת תשלום מס׳ 2202 עבור דמי ניהול – בן יהודה 40.\nסכום לתשלום: ‏620 ‏₪, עד 3 בנוב׳ 2026.\nלהעברה: בנק 12, סניף 345, חשבון 678901.\nתודה, עוגן ניהול נכסים",
+          "status": "delivered",
+          "at": "2026-10-24T06:00:00.000Z"
+        }
+      ],
+      "ready": null
+    },
+    "rq3": {
+      "status": "paid",
+      "paidMinor": 450000,
+      "balanceMinor": 0,
+      "overdueDays": 0,
+      "nextReminder": null,
+      "messages": [
+        {
+          "ruleId": "r3",
+          "channel": "email",
+          "to": "office@gilboa.example.com",
+          "body": "שלום גלבוע השקעות בע״מ, תזכורת: דרישת תשלום מס׳ 2203 בסך ‏4,500 ‏₪ לתשלום עד 3 בנוב׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "delivered",
+          "at": "2026-11-03T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r2",
+          "channel": "email",
+          "to": "office@gilboa.example.com",
+          "body": "שלום גלבוע השקעות בע״מ, תזכורת: דרישת תשלום מס׳ 2203 בסך ‏4,500 ‏₪ לתשלום עד 3 בנוב׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים",
+          "status": "delivered",
+          "at": "2026-10-31T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r1",
+          "channel": "email",
+          "to": "office@gilboa.example.com",
+          "body": "שלום גלבוע השקעות בע״מ,\nמצורפת דרישת תשלום מס׳ 2203 עבור דמי ניהול – משרדים ומתחם המלאכה.\nסכום לתשלום: ‏4,500 ‏₪, עד 3 בנוב׳ 2026.\nלהעברה: בנק 12, סניף 345, חשבון 678901.\nתודה, עוגן ניהול נכסים",
+          "status": "delivered",
+          "at": "2026-10-24T06:00:00.000Z"
+        }
+      ],
+      "ready": null
+    },
+    "rq4": {
+      "status": "sent",
+      "paidMinor": 0,
+      "balanceMinor": 200000,
+      "overdueDays": 0,
+      "nextReminder": {
+        "date": "2026-11-08",
+        "channel": "whatsapp",
+        "templateName": "תזכורת לפני מועד התשלום"
+      },
+      "messages": [
+        {
+          "ruleId": "r2",
+          "channel": "whatsapp",
+          "to": "+972503456789",
+          "body": "Hello David Miller, a reminder: payment request no. 2204 for ₪2,000 is due on 8 Nov 2026. If you have already paid, thank you — please ignore this message. עוגן ניהול נכסים",
+          "status": "ready",
+          "at": "2026-11-05T06:00:00.000Z"
+        },
+        {
+          "ruleId": "r1",
+          "channel": "whatsapp",
+          "to": "+972503456789",
+          "body": "Hello David Miller,\nPayment request no. 2204 for Management fee – Sokolov 55, Weizmann 31.\nAmount due: ₪2,000, by 8 Nov 2026.\nBank transfer: בנק 12, סניף 345, חשבון 678901.\nThank you, עוגן ניהול נכסים",
+          "status": "sent",
+          "at": "2026-10-30T06:00:00.000Z"
+        }
+      ],
+      "ready": 0
+    },
+    "rq5": {
+      "status": "scheduled",
+      "paidMinor": 0,
+      "balanceMinor": 78000,
+      "overdueDays": 0,
+      "nextReminder": {
+        "date": "2026-11-07",
+        "channel": "whatsapp",
+        "templateName": "דרישת תשלום"
+      },
+      "messages": [],
+      "ready": null
+    }
+  },
+  "rules": [
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5"
+  ],
+  "records": [
+    {
+      "id": "rq1",
+      "label": "#2201 · יוסי כהן"
+    },
+    {
+      "id": "rq2",
+      "label": "#2202 · מירב אברהם"
+    },
+    {
+      "id": "rq3",
+      "label": "#2203 · גלבוע השקעות בע״מ"
+    },
+    {
+      "id": "rq4",
+      "label": "#2204 · David Miller"
+    },
+    {
+      "id": "rq5",
+      "label": "#2205 · רונית שפירא"
+    },
+    {
+      "id": "rq6",
+      "label": "#2190 · אבי ורחל פרץ"
+    },
+    {
+      "id": "rq7",
+      "label": "#2191 · אבי ורחל פרץ"
+    }
+  ],
+  "values": {
+    "rq1": {
+      "he": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 בנוב׳ 2026",
+        "customer.name": "יוסי כהן",
+        "customer.number": "101",
+        "customer.phone": "052-123-4567",
+        "customer.email": "yossi@example.com",
+        "customer.taxId": "034827139",
+        "customer.billingAddress": "הגפן 3, רמת גן",
+        "request.number": "2201",
+        "request.description": "דמי ניהול – הרצל 12, ביאליק 17",
+        "request.amount": "‏1,200 ‏₪",
+        "request.paid": "‏0 ‏₪",
+        "request.balance": "‏1,200 ‏₪",
+        "request.due": "3 בנוב׳ 2026"
+      },
+      "en": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 Nov 2026",
+        "customer.name": "יוסי כהן",
+        "customer.number": "101",
+        "customer.phone": "052-123-4567",
+        "customer.email": "yossi@example.com",
+        "customer.taxId": "034827139",
+        "customer.billingAddress": "הגפן 3, רמת גן",
+        "request.number": "2201",
+        "request.description": "דמי ניהול – הרצל 12, ביאליק 17",
+        "request.amount": "₪1,200",
+        "request.paid": "₪0",
+        "request.balance": "₪1,200",
+        "request.due": "3 Nov 2026"
+      }
+    },
+    "rq2": {
+      "he": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 בנוב׳ 2026",
+        "customer.name": "מירב אברהם",
+        "customer.number": "102",
+        "customer.phone": "054-234-5678",
+        "customer.email": "merav@example.com",
+        "customer.taxId": "058173642",
+        "request.number": "2202",
+        "request.description": "דמי ניהול – בן יהודה 40",
+        "request.amount": "‏620 ‏₪",
+        "request.paid": "‏200 ‏₪",
+        "request.balance": "‏420 ‏₪",
+        "request.due": "3 בנוב׳ 2026"
+      },
+      "en": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 Nov 2026",
+        "customer.name": "מירב אברהם",
+        "customer.number": "102",
+        "customer.phone": "054-234-5678",
+        "customer.email": "merav@example.com",
+        "customer.taxId": "058173642",
+        "request.number": "2202",
+        "request.description": "דמי ניהול – בן יהודה 40",
+        "request.amount": "₪620",
+        "request.paid": "₪200",
+        "request.balance": "₪420",
+        "request.due": "3 Nov 2026"
+      }
+    },
+    "rq3": {
+      "he": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 בנוב׳ 2026",
+        "customer.name": "גלבוע השקעות בע״מ",
+        "customer.number": "103",
+        "customer.phone": "03-612-3456",
+        "customer.email": "office@gilboa.example.com",
+        "customer.taxId": "515123453",
+        "customer.billingAddress": "דרך מנחם בגין 132, תל אביב",
+        "request.number": "2203",
+        "request.description": "דמי ניהול – משרדים ומתחם המלאכה",
+        "request.amount": "‏4,500 ‏₪",
+        "request.paid": "‏4,500 ‏₪",
+        "request.balance": "‏0 ‏₪",
+        "request.due": "3 בנוב׳ 2026"
+      },
+      "en": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 Nov 2026",
+        "customer.name": "גלבוע השקעות בע״מ",
+        "customer.number": "103",
+        "customer.phone": "03-612-3456",
+        "customer.email": "office@gilboa.example.com",
+        "customer.taxId": "515123453",
+        "customer.billingAddress": "דרך מנחם בגין 132, תל אביב",
+        "request.number": "2203",
+        "request.description": "דמי ניהול – משרדים ומתחם המלאכה",
+        "request.amount": "₪4,500",
+        "request.paid": "₪4,500",
+        "request.balance": "₪0",
+        "request.due": "3 Nov 2026"
+      }
+    },
+    "rq4": {
+      "he": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 בנוב׳ 2026",
+        "customer.name": "David Miller",
+        "customer.number": "104",
+        "customer.phone": "050-345-6789",
+        "customer.email": "david@example.com",
+        "customer.taxId": "324567817",
+        "customer.billingAddress": "12 Rothschild Blvd, Tel Aviv",
+        "request.number": "2204",
+        "request.description": "Management fee – Sokolov 55, Weizmann 31",
+        "request.amount": "‏2,000 ‏₪",
+        "request.paid": "‏0 ‏₪",
+        "request.balance": "‏2,000 ‏₪",
+        "request.due": "8 בנוב׳ 2026"
+      },
+      "en": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 Nov 2026",
+        "customer.name": "David Miller",
+        "customer.number": "104",
+        "customer.phone": "050-345-6789",
+        "customer.email": "david@example.com",
+        "customer.taxId": "324567817",
+        "customer.billingAddress": "12 Rothschild Blvd, Tel Aviv",
+        "request.number": "2204",
+        "request.description": "Management fee – Sokolov 55, Weizmann 31",
+        "request.amount": "₪2,000",
+        "request.paid": "₪0",
+        "request.balance": "₪2,000",
+        "request.due": "8 Nov 2026"
+      }
+    },
+    "rq5": {
+      "he": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 בנוב׳ 2026",
+        "customer.name": "רונית שפירא",
+        "customer.number": "105",
+        "customer.phone": "052-456-7890",
+        "request.number": "2205",
+        "request.description": "דמי ניהול – כצנלסון 8",
+        "request.amount": "‏780 ‏₪",
+        "request.paid": "‏0 ‏₪",
+        "request.balance": "‏780 ‏₪",
+        "request.due": "17 בנוב׳ 2026"
+      },
+      "en": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 Nov 2026",
+        "customer.name": "רונית שפירא",
+        "customer.number": "105",
+        "customer.phone": "052-456-7890",
+        "request.number": "2205",
+        "request.description": "דמי ניהול – כצנלסון 8",
+        "request.amount": "₪780",
+        "request.paid": "₪0",
+        "request.balance": "₪780",
+        "request.due": "17 Nov 2026"
+      }
+    },
+    "rq6": {
+      "he": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 בנוב׳ 2026",
+        "customer.name": "אבי ורחל פרץ",
+        "customer.number": "106",
+        "customer.phone": "058-567-8901",
+        "customer.email": "peretz@example.com",
+        "request.number": "2190",
+        "request.description": "דמי ניהול – ז׳בוטינסקי 101, סוקולוב 20",
+        "request.amount": "‏950 ‏₪",
+        "request.paid": "‏0 ‏₪",
+        "request.balance": "‏950 ‏₪",
+        "request.due": "6 באוק׳ 2026"
+      },
+      "en": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 Nov 2026",
+        "customer.name": "אבי ורחל פרץ",
+        "customer.number": "106",
+        "customer.phone": "058-567-8901",
+        "customer.email": "peretz@example.com",
+        "request.number": "2190",
+        "request.description": "דמי ניהול – ז׳בוטינסקי 101, סוקולוב 20",
+        "request.amount": "₪950",
+        "request.paid": "₪0",
+        "request.balance": "₪950",
+        "request.due": "6 Oct 2026"
+      }
+    },
+    "rq7": {
+      "he": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 בנוב׳ 2026",
+        "customer.name": "אבי ורחל פרץ",
+        "customer.number": "106",
+        "customer.phone": "058-567-8901",
+        "customer.email": "peretz@example.com",
+        "request.number": "2191",
+        "request.description": "צביעה והכנה לשוכר – סוקולוב 20",
+        "request.amount": "‏2,400 ‏₪",
+        "request.paid": "‏0 ‏₪",
+        "request.balance": "‏2,400 ‏₪",
+        "request.due": "21 באוק׳ 2026"
+      },
+      "en": {
+        "company.name": "עוגן ניהול נכסים",
+        "company.taxId": "515999990",
+        "company.representative": "עו״ד רון אלון",
+        "company.phone": "03-555-0100",
+        "company.email": "office@example.com",
+        "company.address": "רחוב הדוגמה 1, תל אביב",
+        "company.bankDetails": "בנק 12, סניף 345, חשבון 678901",
+        "today": "5 Nov 2026",
+        "customer.name": "אבי ורחל פרץ",
+        "customer.number": "106",
+        "customer.phone": "058-567-8901",
+        "customer.email": "peretz@example.com",
+        "request.number": "2191",
+        "request.description": "צביעה והכנה לשוכר – סוקולוב 20",
+        "request.amount": "₪2,400",
+        "request.paid": "₪0",
+        "request.balance": "₪2,400",
+        "request.due": "21 Oct 2026"
+      }
+    }
+  },
+  "job": [
+    {
+      "day": "2026-11-07",
+      "requestId": "rq5",
+      "ruleId": "r1",
+      "channel": "whatsapp",
+      "body": "שלום רונית שפירא,\nמצורפת דרישת תשלום מס׳ 2205 עבור דמי ניהול – כצנלסון 8.\nסכום לתשלום: ‏780 ‏₪, עד 17 בנוב׳ 2026.\nלהעברה: בנק 12, סניף 345, חשבון 678901.\nתודה, עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-08",
+      "requestId": "rq4",
+      "ruleId": "r3",
+      "channel": "whatsapp",
+      "body": "Hello David Miller, a reminder: payment request no. 2204 for ₪2,000 is due on 8 Nov 2026. If you have already paid, thank you — please ignore this message. עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-10",
+      "requestId": "rq1",
+      "ruleId": "r4",
+      "channel": "whatsapp",
+      "body": "שלום יוסי כהן, דרישת תשלום מס׳ 2201 (דמי ניהול – הרצל 12, ביאליק 17) עדיין פתוחה. יתרה לתשלום: ‏1,200 ‏₪, מועד התשלום היה 3 בנוב׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-10",
+      "requestId": "rq2",
+      "ruleId": "r4",
+      "channel": "email",
+      "body": "שלום מירב אברהם, דרישת תשלום מס׳ 2202 (דמי ניהול – בן יהודה 40) עדיין פתוחה. יתרה לתשלום: ‏420 ‏₪, מועד התשלום היה 3 בנוב׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-14",
+      "requestId": "rq5",
+      "ruleId": "r2",
+      "channel": "whatsapp",
+      "body": "שלום רונית שפירא, תזכורת: דרישת תשלום מס׳ 2205 בסך ‏780 ‏₪ לתשלום עד 17 בנוב׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-15",
+      "requestId": "rq4",
+      "ruleId": "r4",
+      "channel": "whatsapp",
+      "body": "Hello David Miller, payment request no. 2204 (Management fee – Sokolov 55, Weizmann 31) is still open. Balance: ₪2,000, due on 8 Nov 2026. Questions: 03-555-0100. עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-17",
+      "requestId": "rq1",
+      "ruleId": "r5",
+      "channel": "whatsapp",
+      "body": "שלום יוסי כהן, דרישת תשלום מס׳ 2201 (דמי ניהול – הרצל 12, ביאליק 17) עדיין פתוחה. יתרה לתשלום: ‏1,200 ‏₪, מועד התשלום היה 3 בנוב׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-17",
+      "requestId": "rq2",
+      "ruleId": "r5",
+      "channel": "whatsapp",
+      "body": "שלום מירב אברהם, דרישת תשלום מס׳ 2202 (דמי ניהול – בן יהודה 40) עדיין פתוחה. יתרה לתשלום: ‏420 ‏₪, מועד התשלום היה 3 בנוב׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-17",
+      "requestId": "rq5",
+      "ruleId": "r3",
+      "channel": "whatsapp",
+      "body": "שלום רונית שפירא, תזכורת: דרישת תשלום מס׳ 2205 בסך ‏780 ‏₪ לתשלום עד 17 בנוב׳ 2026. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-22",
+      "requestId": "rq4",
+      "ruleId": "r5",
+      "channel": "whatsapp",
+      "body": "Hello David Miller, payment request no. 2204 (Management fee – Sokolov 55, Weizmann 31) is still open. Balance: ₪2,000, due on 8 Nov 2026. Questions: 03-555-0100. עוגן ניהול נכסים"
+    },
+    {
+      "day": "2026-11-24",
+      "requestId": "rq5",
+      "ruleId": "r4",
+      "channel": "whatsapp",
+      "body": "שלום רונית שפירא, דרישת תשלום מס׳ 2205 (דמי ניהול – כצנלסון 8) עדיין פתוחה. יתרה לתשלום: ‏780 ‏₪, מועד התשלום היה 17 בנוב׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים"
+    }
+  ],
+  "manual": {
+    "rq6": {
+      "channel": "whatsapp",
+      "body": "שלום אבי ורחל פרץ, דרישת תשלום מס׳ 2190 (דמי ניהול – ז׳בוטינסקי 101, סוקולוב 20) עדיין פתוחה. יתרה לתשלום: ‏950 ‏₪, מועד התשלום היה 6 באוק׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים",
+      "status": "ready"
+    },
+    "rq7": {
+      "error": "reminders_stopped"
+    },
+    "rq1": {
+      "channel": "whatsapp",
+      "body": "שלום יוסי כהן, דרישת תשלום מס׳ 2201 (דמי ניהול – הרצל 12, ביאליק 17) עדיין פתוחה. יתרה לתשלום: ‏1,200 ‏₪, מועד התשלום היה 3 בנוב׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים",
+      "status": "ready"
+    },
+    "rq2": {
+      "channel": "email",
+      "body": "שלום מירב אברהם, דרישת תשלום מס׳ 2202 (דמי ניהול – בן יהודה 40) עדיין פתוחה. יתרה לתשלום: ‏420 ‏₪, מועד התשלום היה 3 בנוב׳ 2026. לשאלות: 03-555-0100. עוגן ניהול נכסים",
+      "status": "sent"
+    },
+    "rq3": {
+      "error": "reminders_stopped"
+    },
+    "rq4": {
+      "channel": "whatsapp",
+      "body": "Hello David Miller, a reminder: payment request no. 2204 for ₪2,000 is due on 8 Nov 2026. If you have already paid, thank you — please ignore this message. עוגן ניהול נכסים",
+      "status": "ready"
+    },
+    "rq5": {
+      "channel": "whatsapp",
+      "body": "שלום רונית שפירא,\nמצורפת דרישת תשלום מס׳ 2205 עבור דמי ניהול – כצנלסון 8.\nסכום לתשלום: ‏780 ‏₪, עד 17 בנוב׳ 2026.\nלהעברה: בנק 12, סניף 345, חשבון 678901.\nתודה, עוגן ניהול נכסים",
+      "status": "ready"
+    }
+  }
+}

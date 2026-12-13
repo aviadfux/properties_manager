@@ -10,7 +10,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 
-from app import views
+from app import messaging, views
 from app.auth.deps import Ctx, require
 from app.core.formatting import Locale
 from app.core.forms import Forms, UnknownRecord
@@ -29,7 +29,7 @@ READ_RECORD = {
     FormContext.customer: Permission.customers_read,
     FormContext.tenant: Permission.tenants_read,
     FormContext.issue: Permission.issues_read,
-    FormContext.payment_request: Permission.customers_read,
+    FormContext.payment_request: Permission.payments_read,
     FormContext.agreement: Permission.agreements_read,
 }
 
@@ -102,12 +102,15 @@ def update_template(template_id: uuid.UUID, body: FormTemplateUpdate, ctx: Ctx =
 def _forms(ctx: Ctx, context: FormContext) -> Forms:
     if not allowed(ctx.identity.role, READ_RECORD[context]):
         raise HTTPException(403, "not_allowed")
+    reveal = allowed(ctx.identity.role, Permission.identifiers_reveal)
+    if context == FormContext.payment_request:
+        return messaging.forms(ctx.db, ctx.organization_id, messaging.load(ctx.db), reveal=reveal)
     m = views.load(ctx.db, ctx.organization_id)
     return Forms(
         maintenance=m,
         agreements=views.load_agreements(ctx.db, m),
         organization=ctx.db.get(Organization, ctx.organization_id),
-        reveal=allowed(ctx.identity.role, Permission.identifiers_reveal),
+        reveal=reveal,
     )
 
 

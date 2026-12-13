@@ -18,6 +18,7 @@ from app.routers.issues import router as issues_router
 from app.routers.leases import router as leases_router
 from app.routers.organization import router as organization_router
 from app.routers.ownerships import router as ownerships_router
+from app.routers.payments import router as payments_router
 from app.routers.professionals import router as professionals_router
 from app.routers.properties import router as properties_router
 from app.routers.tenants import router as tenants_router
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(forms_router)
     app.include_router(agreements_router)
     app.include_router(contracts_router)
+    app.include_router(payments_router)
     return app
 
 

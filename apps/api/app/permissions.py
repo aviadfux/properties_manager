@@ -31,6 +31,13 @@ class Permission(enum.StrEnum):
     agreements_read = "agreements.read"
     # Create, import and sign management agreements: pricing is the Managing Director's (spec §8).
     agreements_write = "agreements.write"
+    # Payment requests, payments, the messages sent about them and the reminder schedule (spec §5).
+    payments_read = "payments.read"
+    # Create, pause, resume and cancel requests; send messages; record payments; edit the reminder schedule.
+    payments_write = "payments.write"
+    # A recorded payment counts only once verified (spec §5, §8: receipt verification is finance's and the
+    # Managing Director's). Separating who records from who verifies comes with employees (after launch).
+    payments_verify = "payments.verify"
 
 
 P = Permission
@@ -60,8 +67,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     ),
     # Scheduling and progress updates on requests (spec §8).
     Role.operations: frozenset({*READ, P.issues_write}),
-    Role.finance: frozenset({*READ, P.identifiers_reveal, P.agreements_read}),  # fees decide the charges
-    Role.accountant: READ,
+    # Fees decide the charges; finance prepares requests and verifies receipts (spec §8).
+    Role.finance: frozenset({*READ, P.identifiers_reveal, P.agreements_read, P.payments_read, P.payments_write, P.payments_verify}),
+    Role.accountant: frozenset({*READ, P.payments_read}),  # read-only: charges, receipts, documents
 }
 
 

@@ -69,6 +69,9 @@ While building (Claude Code, ChatGPT, any assistant): see §6.
 | No referrer: internal addresses are not passed to linked sites (e.g. wa.me) | `apps/admin/index.html` |
 | React escapes all text; no `dangerouslySetInnerHTML` | all components |
 | Personal data only in memory or in the database — never in `localStorage`, URLs or logs (the app stores only the UI language) | `apps/admin/src/i18n` |
+| Money and messages cannot be rewritten: the API's database role may add payments and messages and change only their status columns (column-level grants); never an amount, a date or a message's text, and never delete | `apps/api/migrations` (0005), `app/db/rls.py` |
+| Email: the development outbox writes emails (personal data) to `apps/api/var/outbox`, git-ignored, refused outside development; file names carry no address; provider errors are stored as codes, never their text | `apps/api/app/integrations/email.py` |
+| The reminder job connects as the API's role, one organization per transaction (row-level security applies); it learns the organizations from `app_organization_ids()`, which returns ids only; its output is counts | `apps/api/app/messaging.py`, `app/cli.py` |
 | Phase 0 (server): 2FA, roles checked on the server for every call, export and file (spec §8), row-level security per organization, audit log, rate-limited login, encryption in transit and at rest, security headers (`frame-ancestors 'none'`, HSTS, `X-Content-Type-Options`) | `apps/api` |
 
 ## 5. The code and the repository

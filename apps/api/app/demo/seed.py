@@ -8,12 +8,15 @@ All names, numbers and addresses in it are invented.
 
 The sample's team members are added as users who cannot sign in (no password): they appear as
 assignees and in issue histories. Their emails get the organization's id, since emails are unique.
+
+Messages about payment requests are not in the sample: `seed_messages` replays the reminder job for
+every past day, as the screens do when they start (api.ts, backfillSampleMessages).
 """
 
 import json
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from itertools import count
 from pathlib import Path
 from typing import Any
@@ -33,11 +36,17 @@ from app.db.models import (
     Lease,
     ManagementAgreement,
     Membership,
+    MessageStatus,
     Organization,
     Ownership,
+    Payment,
+    PaymentRequest,
+    PaymentStatus,
     Professional,
     ProfessionalServiceArea,
     Property,
+    ReminderRule,
+    RequestState,
     ServiceArea,
     Tenant,
     User,
@@ -112,6 +121,7 @@ def seed_demo(db: Session, organization_id: uuid.UUID, today: date) -> None:
         db.add(Lease(**_row(lease, organization_id, shift, refs=("property_id", "tenant_id")), created_at=next(created)))
     _seed_maintenance(db, organization_id, data, shift)
     _seed_agreements(db, organization_id, data, shift)
+    _seed_payment_requests(db, organization_id, data, shift)
 
     # New records continue the numbering after the sample's.
     numbered = (
@@ -121,6 +131,7 @@ def seed_demo(db: Session, organization_id: uuid.UUID, today: date) -> None:
         ("professional", "professionals"),
         ("issue", "issues"),
         ("agreement", "agreements"),
+        ("payment_request", "paymentRequests"),
     )
     for name, rows in ((name, data[key]) for name, key in numbered):
         top = max(r["number"] for r in rows)
@@ -182,3 +193,80 @@ def _seed_agreements(db: Session, organization_id: uuid.UUID, data: dict[str, An
             link = {"agreement_id": row["id"], "property_id": demo_id(organization_id, pid), "position": position}
             db.add(AgreementProperty(organization_id=organization_id, **link))
     db.flush()
+
+
+# The sample's status, as stored: paid and partially paid come from the verified payments added below.
+_STATES = {"partially_paid": "sent", "paid": "sent"}
+
+
+def _seed_payment_requests(db: Session, organization_id: uuid.UUID, data: dict[str, Any], shift: timedelta) -> None:
+    """The reminder schedule and payment requests. Money paid is a verified payment, made on the due date."""
+    created = (clock.now() + timedelta(microseconds=n) for n in count())  # the sample's order
+    for rule in data["reminderRules"]:
+        db.add(ReminderRule(**_row(rule, organization_id, shift, refs=("template_id",)), created_at=next(created)))
+    manager = next(u["id"] for u in data["users"] if u["role"] == "managing_director")
+    for r in data["paymentRequests"]:
+        row = _row({k: v for k, v in r.items() if k not in ("paidMinor", "status")}, organization_id, shift, refs=("customer_id", "property_id"))
+        db.add(PaymentRequest(**row, state=_STATES.get(r["status"], r["status"])))
+        db.flush()
+        if r["paidMinor"]:
+            due = row["due_date"]
+            db.add(
+                Payment(
+                    organization_id=organization_id,
+                    payment_request_id=row["id"],
+                    amount_minor=r["paidMinor"],
+                    paid_on=due,
+                    method="bank_transfer",
+                    recorded_by=demo_id(organization_id, manager),
+                    status=PaymentStatus.verified,
+                    decided_by=demo_id(organization_id, manager),
+                    decided_at=datetime.combine(due, time(8), UTC),
+                )
+            )
+    db.flush()
+
+
+def seed_messages(organization_id: uuid.UUID, today: date) -> None:
+    """Replays the reminder job for every day up to today, as if the worker had been running all along.
+
+    Runs as the API's role, after seed_demo was committed (the loaders rely on row-level security).
+    Paid and paused requests were open until just after their due date, so they got reminders until
+    then. Past WhatsApp messages count as sent by hand on the day, past emails as delivered; today's
+    are ready / sent, as in the screens.
+    """
+    from app import messaging
+    from app.core import collections as rules
+    from app.db.session import org_transaction
+
+    with org_transaction(organization_id) as db:
+        coll = messaging.load(db)
+        values = messaging.forms(db, organization_id, coll)
+        # Requests paid in full or paused were open until their due date; part payments were already in.
+        closed = [r for r in coll.requests if r.state == RequestState.paused or coll.balance(r) <= 0]
+        final = {r.id: (r.state, r.paused_reason, coll.payments.pop(r.id, [])) for r in closed}
+        for r in closed:
+            r.state, r.paused_reason = RequestState.sent, None
+        day = min((r.issue_date for r in coll.requests), default=today)
+        while day <= today:
+            for r in coll.requests:
+                if day > r.due_date and r.id in final:
+                    r.state, r.paused_reason, coll.payments[r.id] = final.pop(r.id)
+            values.paid = coll.paid_by_request()
+            at = datetime.combine(day, time(6), UTC)
+            for r in coll.requests:
+                due = rules.due_for_job(r, coll.status(r), coll.balance(r), coll.rules, coll.messages_of(r), day, clock.TIMEZONE)
+                if due is None:
+                    continue
+                channel = rules.resolve_channel(coll.customers[r.customer_id], due.rule.channel)
+                whatsapp = channel == "whatsapp"
+                if day < today:
+                    status = MessageStatus.sent if whatsapp else MessageStatus.delivered
+                else:
+                    status = MessageStatus.ready if whatsapp else MessageStatus.sent
+                template = coll.templates[due.rule.template_id]
+                messaging.compose(db, coll, values, r, template, channel, rule_id=due.rule.id, created_by=None, status=status, at=at)
+            day += timedelta(days=1)
+        for r in closed:  # due after today: back to how the sample has them
+            if r.id in final:
+                r.state, r.paused_reason, coll.payments[r.id] = final.pop(r.id)

@@ -79,7 +79,6 @@ def test_records_to_generate_from_match_the_screens(demo):
     for context in CONTEXTS:
         got = [{"id": demo.sid(r["id"]), "label": r["label"]} for r in demo.get("/api/forms/records", {"context": context})]
         assert got == want[context], context
-    assert demo.get("/api/forms/records", {"context": "payment_request"}) == []  # stage 4
 
 
 def test_values_match_the_screens_in_both_languages(demo):
@@ -91,7 +90,7 @@ def test_values_match_the_screens_in_both_languages(demo):
                 assert without_empty(got) == values, (context, sample_id, locale)
 
 
-def test_unknown_records_and_payment_requests_are_not_found(demo):
+def test_unknown_records_are_not_found(demo):
     r = demo.client.get("/api/forms/values", params={"context": "customer", "recordId": demo.id("p1")})
     assert r.status_code == 404
     r = demo.client.get("/api/forms/values", params={"context": "payment_request", "recordId": demo.id("c1")})

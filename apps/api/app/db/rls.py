@@ -19,6 +19,11 @@ APP_ROLE = "pm_app"
 IDENTITY_TABLES = {"users", "sessions", "login_attempts"}
 # The API may add and read, never change or delete.
 APPEND_ONLY_TABLES = {"audit_events", "issue_events"}
+# Added and read; afterwards only these columns may change (the amount or text of a row never does).
+STATUS_ONLY_TABLES = {
+    "payments": ("status", "decided_by", "decided_at", "rejected_reason", "updated_at"),
+    "outgoing_messages": ("status", "sent_at", "attempts", "error", "updated_at"),
+}
 
 CURRENT_ORG = "NULLIF(current_setting('app.organization_id', true), '')::uuid"
 CURRENT_USER = "NULLIF(current_setting('app.user_id', true), '')::uuid"
@@ -46,6 +51,9 @@ def enable_rls_sql(table: str) -> list[str]:
 def grants_sql(table: str) -> list[str]:
     if table in APPEND_ONLY_TABLES:
         rights = "SELECT, INSERT"
+    elif table in STATUS_ONLY_TABLES:
+        columns = ", ".join(STATUS_ONLY_TABLES[table])
+        return [f"GRANT SELECT, INSERT ON {table} TO {APP_ROLE}", f"GRANT UPDATE ({columns}) ON {table} TO {APP_ROLE}"]
     elif table == "organizations":
         rights = "SELECT, UPDATE"  # organizations are created from the command line, not by the API
     else:

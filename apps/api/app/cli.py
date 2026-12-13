@@ -8,8 +8,10 @@
     uv run python -m app.cli reset-2fa EMAIL          lost phone: 2FA is set up again at the next sign-in
     uv run python -m app.cli deactivate-user EMAIL    lock a user out immediately
     uv run python -m app.cli seed-demo --org ID       fill an empty organization with the invented demo data
+    uv run python -m app.cli run-reminders [--date D] the daily job: prepare reminders, send queued emails
 
-These commands connect as the database owner, so they are run by an administrator, never by the API.
+These commands connect as the database owner, except run-reminders, which runs as the API's role
+(row-level security applies) — it is what the worker runs once a day.
 """
 
 import argparse
@@ -156,7 +158,7 @@ def cmd_deactivate_user(args: argparse.Namespace) -> None:
 def cmd_seed_demo(args: argparse.Namespace) -> None:
     from app import clock
     from app.config import get_settings
-    from app.demo.seed import seed_demo
+    from app.demo.seed import seed_demo, seed_messages
 
     if not get_settings().is_local:
         sys.exit("Demo data is for development databases only.")
@@ -165,7 +167,22 @@ def cmd_seed_demo(args: argparse.Namespace) -> None:
             seed_demo(db, uuid.UUID(args.org), clock.today())
         except ValueError as e:
             sys.exit(str(e))
+    seed_messages(uuid.UUID(args.org), clock.today())
     print("Demo data added.")
+
+
+def cmd_run_reminders(args: argparse.Namespace) -> None:
+    from datetime import date
+
+    from app.config import get_settings
+    from app.messaging import run_daily
+
+    if args.date and not get_settings().is_local:
+        sys.exit("--date is for development: on a server the job runs for today.")
+    results = run_daily(date.fromisoformat(args.date) if args.date else None)
+    prepared, sent, failed = (sum(r[i] for r in results.values()) for i in range(3))
+    # Counts only: never who the messages went to.
+    print(f"Organizations: {len(results)}; messages prepared: {prepared}; emails sent: {sent}; failed: {failed}.")
 
 
 def main() -> None:
@@ -180,6 +197,9 @@ def main() -> None:
     p = sub.add_parser("seed-demo")
     p.add_argument("--org", required=True, help="organization id (an empty one)")
     p.set_defaults(run=cmd_seed_demo)
+    p = sub.add_parser("run-reminders")
+    p.add_argument("--date", help="run as if today were this day (YYYY-MM-DD; development only)")
+    p.set_defaults(run=cmd_run_reminders)
     p = sub.add_parser("create-user")
     p.add_argument("--org", required=True, help="organization id")
     p.add_argument("--email", required=True)

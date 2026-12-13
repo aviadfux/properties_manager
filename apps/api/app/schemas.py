@@ -21,9 +21,15 @@ from app.db.models import (
     IssueEventKind,
     IssueStatus,
     Language,
+    MessageChannel,
+    MessageStatus,
     PartyKind,
+    PaymentMethod,
+    PaymentStatus,
     PropertyKind,
+    ReminderAnchor,
     Role,
+    RuleChannel,
     TemplateKind,
     Urgency,
 )
@@ -934,3 +940,147 @@ class PropertyMatch(Api):
     text: str
     property: PropertyOut | None = None
 
+
+# ---------- payment requests, payments, messages (spec §5) ----------
+
+MAX_AMOUNT = 100_000_000  # ₪1,000,000 in agorot: a typing mistake, not a real request
+RequestStatus = Literal["scheduled", "sent", "partially_paid", "paid", "paused", "cancelled"]
+Reason = Annotated[str, Field(min_length=1, max_length=300)]
+
+
+class ReminderRuleIn(Api):
+    anchor: ReminderAnchor
+    offset_days: int = Field(ge=-60, le=120)
+    channel: RuleChannel
+    template_id: uuid.UUID
+    active: bool = True
+
+
+class ReminderRuleUpdate(Api):
+    anchor: ReminderAnchor | None = None
+    offset_days: int | None = Field(default=None, ge=-60, le=120)
+    channel: RuleChannel | None = None
+    template_id: uuid.UUID | None = None
+    active: bool | None = None
+
+
+class ReminderRuleOut(Api):
+    id: uuid.UUID
+    anchor: ReminderAnchor
+    offset_days: int
+    channel: RuleChannel
+    template_id: uuid.UUID
+    template_name: str
+    active: bool
+
+
+class PaymentRequestIn(Api):
+    customer_id: uuid.UUID
+    property_id: uuid.UUID | None = None
+    description: str = Field(min_length=1, max_length=300)
+    amount_minor: int = Field(gt=0, le=MAX_AMOUNT)
+    issue_date: date | None = None  # empty: today; the request goes out with the next run of the reminder job
+    due_date: date
+
+
+class PauseIn(Api):
+    reason: Reason
+    review_date: date | None = None
+
+
+class CancelIn(Api):
+    reason: Reason
+
+
+class SendIn(Api):
+    channel: MessageChannel | None = None  # empty: the customer's preferred channel
+    template_id: uuid.UUID | None = None  # empty: the schedule's template for where the request stands
+
+
+class PaymentIn(Api):
+    amount_minor: int = Field(gt=0, le=MAX_AMOUNT)
+    paid_on: date
+    method: PaymentMethod = PaymentMethod.bank_transfer
+    note: str | None = Field(default=None, max_length=300)
+
+
+class RejectIn(Api):
+    reason: Reason
+
+
+class MessageOut(Api):
+    id: uuid.UUID
+    payment_request_id: uuid.UUID
+    customer_id: uuid.UUID
+    rule_id: uuid.UUID | None
+    template_id: uuid.UUID | None
+    channel: MessageChannel
+    to: str
+    subject: str | None
+    body: str
+    status: MessageStatus
+    at: datetime  # when it went out, or was prepared if it has not
+    error: str | None
+    whatsapp_url: str | None = None  # for a ready WhatsApp message: the pre-filled chat
+
+
+class PaymentOut(Api):
+    id: uuid.UUID
+    payment_request_id: uuid.UUID
+    amount_minor: int
+    paid_on: date
+    method: PaymentMethod
+    note: str | None
+    status: PaymentStatus
+    recorded_by: uuid.UUID
+    decided_by: uuid.UUID | None
+    decided_at: datetime | None
+    rejected_reason: str | None
+    created_at: datetime
+
+
+class NextReminder(Api):
+    date: date
+    channel: MessageChannel
+    template_name: str
+
+
+class PaymentRequestRow(Api):
+    id: uuid.UUID
+    number: int
+    customer: CustomerOut
+    property: PropertyOut | None
+    description: str
+    amount_minor: int
+    paid_minor: int  # verified payments only
+    pending_minor: int  # recorded, waiting for verification
+    balance_minor: int
+    currency: str
+    issue_date: date
+    due_date: date
+    status: RequestStatus
+    paused_reason: str | None
+    review_date: date | None
+    cancelled_reason: str | None
+    overdue_days: int  # 0 when not overdue
+    next_reminder: NextReminder | None
+    messages: list[MessageOut]  # newest first
+    ready: MessageOut | None  # a WhatsApp message waiting to be sent by hand
+    payments: list[PaymentOut]  # newest first
+
+
+class PaymentToVerify(PaymentOut):
+    request_number: int
+    customer: CustomerOut
+
+
+class ReadyMessage(MessageOut):
+    request_number: int
+    customer: CustomerOut
+
+
+class ReminderRun(Api):
+    on: date
+    prepared: int  # messages created by this run
+    sent: int  # emails sent
+    failed: int

@@ -61,7 +61,10 @@ uv run python -m app.cli init-env         # .env with fresh keys (never committe
 uv run python -m app.cli setup            # creates / updates the tables
 uv run uvicorn app.main:app --reload      # http://localhost:8000/api/docs
 uv run pytest                             # tests, against a separate pm_test database
+uv run python -m app.cli run-reminders    # the daily job: prepare reminders, send queued emails
 ```
+
+Emails in development are not sent: they are written as `.eml` files to `apps/api/var/outbox/` (git-ignored) — open them with any mail program. On a server, email stays off (`email_not_configured` on the message) until a provider is set up. `run-reminders --date 2026-11-20` runs the job as if it were that day (development only).
 
 **The first user:** open the manager app (`npm run dev` in `apps/admin`, http://localhost:5174). While the system is empty it offers a first registration: company name, your name, email and password; then you set up 2FA with an authenticator app on your phone. After that the registration is gone for good — further users are added by the manager (later) or from the command line:
 
@@ -80,9 +83,10 @@ Without Docker: install PostgreSQL 17, create a superuser `pm_owner` and a datab
 | `app/db/rls.py` | Row-level security: the database keeps organizations apart, whatever the code does |
 | `app/auth/` | Sign-in: password, one-time code (2FA), session cookie, rate limiting |
 | `app/permissions.py` | What each role may do; checked on the server for every call |
-| `app/routers/` | The endpoints (customers, properties so far) |
+| `app/routers/` | The endpoints: customers, properties, tenants, leases, issues, professionals, templates and forms, agreements, contracts, payment requests |
 | `app/security/` | Encryption of ID numbers, password hashing |
-| `app/cli.py` | Administration: set up the database, add an organization or a user, reset a password or 2FA |
+| `app/messaging.py`, `app/integrations/email.py` | Payment-request messages, the daily reminder job, sending email |
+| `app/cli.py` | Administration: set up the database, add an organization or a user, reset a password or 2FA; the reminder job |
 | `migrations/` | Database changes, in order (Alembic) |
 | `tests/` | `test_isolation.py` (spec §10 #15), `test_auth.py`, `test_customers.py` |
 

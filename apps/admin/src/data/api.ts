@@ -12,6 +12,7 @@ import type {
   IssueCategory,
   IssueEvent,
   IssueStatus,
+  Language,
   Lease,
   ManagementAgreement,
   OutgoingMessage,
@@ -976,7 +977,9 @@ function pendingReminders(r: PaymentRequest) {
 function composeMessage(r: PaymentRequest, templateId: ID, channel: Channel, ruleId: ID | undefined, at: string, status: OutgoingMessage["status"]) {
   const customer = find(db.customers, r.customerId);
   const template = find(db.formTemplates, templateId);
-  const language = template.body[customer.preferredLanguage] ? customer.preferredLanguage : "he";
+  // The customer's language when the template has it; otherwise Hebrew, or the language it has.
+  const languages = [customer.preferredLanguage, "he", ...Object.keys(template.body)] as Language[];
+  const language = languages.find((l) => template.body[l]) ?? customer.preferredLanguage;
   const body = render(template.body[language] ?? "", "payment_request", formValues("payment_request", r.id, language)).text;
   const message: OutgoingMessage = {
     id: `m${db.outgoingMessages.length + 1}`,

@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     first_run_code: str | None = None
     totp_issuer: str = "Property Manager"
 
+    # Email (app/integrations/email.py). Empty backend: "folder" in development, "memory" in tests,
+    # "none" on a server until a provider is configured.
+    email_backend: str | None = None
+    email_folder: str = "var/outbox"  # under apps/api; git-ignored
+    email_from: str = "no-reply@example.com"  # the sending address; the organization's name is shown as the sender
+
     @property
     def is_local(self) -> bool:
         return self.environment in ("development", "test")

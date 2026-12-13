@@ -2,14 +2,14 @@
 form's language — the same text as the screens (apps/admin/src/data/api.ts: listFormRecords, formValues).
 
 ID numbers are printed in full only for someone who may reveal them; otherwise they are masked, as on screen.
-Payment requests arrive in stage 4; until then they have no records to generate from.
+Payment requests also give the text of the messages sent to customers (app/messaging.py).
 
 Works on any objects with the model's attribute names (app/db/models.py), so it needs no database.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.core import formatting as fmt
@@ -35,6 +35,8 @@ class Forms:
     agreements: Agreements
     organization: Any
     reveal: bool = False  # may this person see full ID numbers?
+    requests: list[Any] = field(default_factory=list)  # payment requests
+    paid: dict[Any, int] = field(default_factory=dict)  # verified payments per request id
 
     @property
     def portfolio(self) -> Any:
@@ -62,7 +64,10 @@ class Forms:
         if context == "agreement":
             rows = [{"id": a.id, "label": f"#{a.number} · {p.customer[a.customer_id].name}"} for a in self.agreements.agreements]
             return sorted(rows, key=lambda r: r["label"], reverse=True)
-        return []  # payment requests: stage 4
+        if context == "payment_request":
+            rows = sorted(self.requests, key=lambda r: r.number, reverse=True)
+            return [{"id": r.id, "label": f"#{r.number} · {p.customer[r.customer_id].name}"} for r in rows]
+        return []
 
     @staticmethod
     def _lease_label(r: dict[str, Any]) -> str:
@@ -142,9 +147,24 @@ class Forms:
                 return {**company, **self._tenant(p.tenant[record_id])}
             if context == "issue":
                 return {**company, **self._issue(record_id, locale)}
+            if context == "payment_request":
+                return {**company, **self._request(record_id, locale)}
         except (KeyError, StopIteration) as e:
             raise UnknownRecord(context) from e
-        raise UnknownRecord(context)  # payment requests: stage 4
+        raise UnknownRecord(context)
+
+    def _request(self, record_id: Any, locale: Locale) -> Values:
+        r = next(x for x in self.requests if x.id == record_id)
+        paid = self.paid.get(r.id, 0)
+        return {
+            **self._customer(self.portfolio.customer[r.customer_id]),
+            "request.number": str(r.number),
+            "request.description": r.description,
+            "request.amount": fmt.money(r.amount_minor, locale),
+            "request.paid": fmt.money(paid, locale),
+            "request.balance": fmt.money(r.amount_minor - paid, locale),
+            "request.due": fmt.day(r.due_date, locale),
+        }
 
     def _agreement(self, record_id: Any, locale: Locale) -> Values:
         p = self.portfolio

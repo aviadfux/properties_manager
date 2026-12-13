@@ -145,6 +145,8 @@ class Demo:
             "issueEvents",
             "agreements",
             "formTemplates",
+            "reminderRules",
+            "paymentRequests",
         )
         self._ids = {demo_id(organization_id, r["id"]): r["id"] for n in names for r in data[n]}
 
@@ -165,13 +167,14 @@ class Demo:
 @pytest.fixture
 def demo(make_org, make_person, monkeypatch) -> Demo:
     from app import clock
-    from app.demo.seed import sample, seed_demo
+    from app.demo.seed import sample, seed_demo, seed_messages
 
     today = date.fromisoformat(sample()["today"])
     monkeypatch.setattr(clock, "today", lambda: today)
     org = make_org(sample()["organization"]["name"])  # the sample company: its name is printed on forms
     with Session(owner_engine()) as db, db.begin():
         seed_demo(db, org, today)
+    seed_messages(org, today)
     return Demo(org, make_person(org).sign_in())
 
 
