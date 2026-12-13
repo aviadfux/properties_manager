@@ -25,9 +25,19 @@ const contentSecurityPolicy = (): Plugin => ({
   transformIndexHtml: (html) => html.replace(/(<meta charset[^>]*>)/, `$1\n    <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}" />`),
 });
 
-export default defineConfig({
+// Where the screens get their data. The app talks to the Python API (src/data/remote.ts); the tests,
+// and `npm run dev:sample` (mode "sample") for a demo without a server, use the sample data (src/data/api.ts).
+const useSample = (mode: string) => mode === "test" || mode === "sample";
+
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), contentSecurityPolicy()],
-  resolve: { alias: { "@": "/src" } },
+  resolve: {
+    // The more specific alias comes first: the first match wins.
+    alias: [
+      ...(useSample(mode) ? [] : [{ find: /^@\/data\/api$/, replacement: "/src/data/remote.ts" }]),
+      { find: "@", replacement: "/src" },
+    ],
+  },
   server: {
     port: 5174,
     // The Python API (apps/api) runs next to the dev server; the browser sees one address, so the
@@ -39,4 +49,4 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
   },
-});
+}));

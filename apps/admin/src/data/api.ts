@@ -32,6 +32,10 @@ import * as db from "./sample";
 import { normalizePhone, parseRegistry } from "./agreements";
 import { checkCustomer, checkTerms, hasErrors, type AgreementRecord, type Check, type CustomerFields } from "./checks";
 import { render } from "./templates";
+import { CheckError, describeFee, fullAddress, propertyLabel, propertyLine } from "./helpers";
+
+// Pure helpers live in helpers.ts so the app (remote.ts) can use them without the sample data.
+export { CheckError, describeFee, propertyLabel, propertyLine } from "./helpers";
 
 const today = () => new Date().toISOString().slice(0, 10);
 // Feels like a network call in the browser; immediate in tests.
@@ -48,8 +52,6 @@ function find<T extends { id: ID }>(rows: T[], id: ID): T {
   return row;
 }
 
-export const propertyLabel = (p: Property) => `${p.address}${p.unit ? ` / ${p.unit}` : ""}`;
-const fullAddress = (p: Property) => `${propertyLabel(p)}, ${p.city}`;
 const numericDate = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
 // ---------- property hierarchy ----------
@@ -294,6 +296,11 @@ export function getCustomer(id: ID): Promise<CustomerDetail> {
     .map((o) => ({ property: find(db.properties, o.propertyId), endDate: o.endDate! }));
   const issues = db.issues.filter((i) => i.customerId === id).map(toIssueRow).sort(byUrgencyThenAge);
   return delay({ customer, properties, tenants, issues, pastProperties, history: customerHistory(id) });
+}
+
+/** The full ID number, for someone allowed to see it (the API checks the role and logs every reveal). */
+export function revealCustomerTaxId(id: ID): Promise<string | undefined> {
+  return delay(find(db.customers, id).taxId);
 }
 
 export function listProperties(): Promise<PropertyRow[]> {
@@ -666,24 +673,6 @@ export function getFormValues(context: FormContext, recordId: ID, locale: Locale
 
 // ---------- management agreements ----------
 
-/** The fee as written in the agreement: "8.5% of the rent or ₪400 per month, whichever is higher, plus VAT". */
-export function describeFee(a: Pick<ManagementAgreement, "feeModel" | "feeMinor" | "feePercent" | "plusVat">, locale: Locale): string {
-  const t = dictionaries[locale].agreements;
-  const money = formatters(locale).money;
-  const base =
-    a.feeModel === "fixed"
-      ? t.feeFixed(money(a.feeMinor ?? 0))
-      : a.feeModel === "percent_of_rent"
-        ? t.feePercent(a.feePercent ?? 0)
-        : t.feeHigher(a.feePercent ?? 0, money(a.feeMinor ?? 0));
-  return a.plusVat ? `${base}${t.plusVat}` : base;
-}
-
-/** One line per property in a document: the address, and the land registry block and parcel when known. */
-export function propertyLine(p: Property, locale: Locale): string {
-  const registry = p.block && p.parcel ? (locale === "he" ? ` (גוש ${p.block}, חלקה ${p.parcel})` : ` (block ${p.block}, parcel ${p.parcel})`) : "";
-  return `${fullAddress(p)}${registry}`;
-}
 // Export: an agreement is created from the customer's details and printed or downloaded through a
 // document template (context "agreement"). Import: the details read from an existing agreement
 // (src/data/agreements.ts) are checked by the manager and saved here as a customer and an agreement.
@@ -732,12 +721,6 @@ export function getAgreement(id: ID): Promise<AgreementRow> {
 
 export type AgreementInput = Omit<ManagementAgreement, "id" | "number" | "createdAt">;
 
-/** Raised when an agreement fails its checks; `checks` says why, so screens can explain it. */
-export class CheckError extends Error {
-  constructor(readonly checks: Check[]) {
-    super(`Cannot be saved: ${checks.filter((c) => c.level === "error").map((c) => c.code).join(", ")}`);
-  }
-}
 
 const overlaps = (a: { startDate: string; endDate?: string }, b: { startDate: string; endDate?: string }) =>
   a.startDate <= (b.endDate ?? "9999") && b.startDate <= (a.endDate ?? "9999");
@@ -1108,7 +1091,7 @@ export function markMessageSent(messageId: ID): Promise<void> {
   return delay(undefined);
 }
 
-export function setPaymentRequestPaused(requestId: ID, paused: boolean, reason?: string): Promise<void> {
+export function setPaymentRequestPaused(requestId: ID, paused: boolean, reason?: string, _reviewDate?: string): Promise<void> {
   const r = find(db.paymentRequests, requestId);
   r.status = paused ? "paused" : r.paidMinor > 0 ? "partially_paid" : "sent";
   r.pausedReason = paused ? reason : undefined;
@@ -1120,9 +1103,11 @@ export function setPaymentRequestPaused(requestId: ID, paused: boolean, reason?:
 export type TodoItem =
   | { kind: "urgent_issue"; priority: number; issue: IssueRow }
   | { kind: "approval"; priority: number; issue: IssueRow; waitingDays: number }
-  | { kind: "verify_payment"; priority: number; id: ID; customer: Customer; amountMinor: number; reportedAt: string }
+  | { kind: "verify_payment"; priority: number; id: ID; customer: Customer; amountMinor: number; reportedAt: string; requestNumber?: number }
   | { kind: "lease_ending"; priority: number; lease: LeaseRow }
-  | { kind: "send_whatsapp"; priority: number; message: OutgoingMessage; customer: Customer; requestNumber: number };
+  | { kind: "send_whatsapp"; priority: number; message: OutgoingMessage; customer: Customer; requestNumber: number }
+  // A paused payment request whose review date has come (from the API; the sample has none).
+  | { kind: "review_paused"; priority: number; customer: Customer; requestId: ID; requestNumber: number; reviewDate: string };
 
 /** Everything that needs a decision, most urgent first (spec §3 "Needs attention"). */
 export function listTodo(): Promise<TodoItem[]> {
@@ -1166,12 +1151,13 @@ export function listTodo(): Promise<TodoItem[]> {
   return delay(items.sort((a, b) => a.priority - b.priority));
 }
 
+// A part the signed-in role may not read is left out (the API sends null).
 export type Dashboard = {
-  collections: typeof db.collections;
-  debtAging: typeof db.debtAging;
-  issues: { open: number; urgent: number; awaitingApproval: number; oldestApprovalDays: number; byStatus: { status: IssueStatus; count: number }[] };
-  leasesEnding: LeaseRow[];
-  occupancy: { occupied: number; vacant: number };
+  collections?: typeof db.collections;
+  debtAging?: typeof db.debtAging;
+  issues?: { open: number; urgent: number; awaitingApproval: number; oldestApprovalDays: number; byStatus: { status: IssueStatus; count: number }[] };
+  leasesEnding?: LeaseRow[];
+  occupancy?: { occupied: number; vacant: number };
 };
 
 export function getDashboard(): Promise<Dashboard> {

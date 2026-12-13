@@ -10,7 +10,7 @@ A management system for property management companies: clients and leads, proper
 | `docs/SPEC.he.md` | Specification — Hebrew (translation of the English) |
 | `docs/BUILD_PLAN.md` | Stack, architecture and phased build plan |
 | `apps/web/` | Public website (Next.js, static, Hebrew + English) |
-| `apps/admin/` | Manager app (React + Vite), currently on sample data |
+| `apps/admin/` | Manager app (React + Vite), on the API's data |
 | `apps/api/` | Python API (FastAPI + PostgreSQL): sign-in with 2FA, organizations, customers, properties, tenants and leases, issues and professionals, organization details, form templates, management agreements |
 | `docs/DATA_MODEL.md` | Entities and relationships shared by the screens and the backend |
 | `docs/SECURITY.md` | Personal data, AI use, and the security rules for the code and the team |
@@ -33,7 +33,7 @@ npm run build   # static site in apps/web/out/
 
 ## Manager app (`apps/admin`)
 
-Dashboard, to-do list, customers, properties (nested: complex › building › units), tenants, issues, professionals, payment requests with reminders, management agreements (export to print / PDF / Word, import from an existing agreement to create the customer), and form templates. Signing in goes through the Python API (`src/auth/`): first registration while the system is empty, sign-in with password and one-time code, 2FA set-up. The pages' data still comes from `src/data/sample.ts` through `src/data/api.ts` — the only module that will change when the rest of the backend is connected.
+Dashboard, to-do list, customers, properties (nested: complex › building › units), tenants, issues, professionals, payment requests with reminders, management agreements (export to print / PDF / Word, import from an existing agreement to create the customer), and form templates. Signing in goes through the Python API (`src/auth/`): first registration while the system is empty, sign-in with password and one-time code, 2FA set-up. The pages' data comes from the API through `src/data/remote.ts` (Vite points `@/data/api` there). The tests, and `npm run dev:sample` for a demo without a server, use the sample data in `src/data/sample.ts` through `src/data/api.ts`; `remote.test.ts` and `remote-parity.test.ts` check that both give the screens the same fields.
 
 The dev server sends `/api` to the API at `127.0.0.1:8000`, so start the API first (below). Signing in needs it; without it the app says it cannot reach the server.
 
@@ -41,6 +41,7 @@ The dev server sends `/api` to the API at `127.0.0.1:8000`, so start the API fir
 cd apps/admin
 npm install
 npm run dev     # http://localhost:5174 — add ?lang=en for English
+npm run dev:sample  # the same app on the sample data, no API needed
 npm run build   # type-check + static build in apps/admin/dist/
 npm test        # all tests once (Vitest)
 npm run test:watch  # re-runs the affected tests on every save

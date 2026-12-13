@@ -1,0 +1,166 @@
+// The screens' data from the Python API (apps/api). Same functions and types as src/data/api.ts, which
+// computes them from sample data for the tests and the demo. The app uses this module (vite.config.ts
+// points "@/data/api" here); `remote.test.ts` checks that every data function is replaced here and
+// gives the same results as the sample on the same records, so sample data never mixes with real data.
+//
+// Pure helpers (propertyLabel, describeFee, propertyLine, CheckError) come from helpers.ts, the types from api.ts.
+import type {
+  Channel,
+  Customer,
+  FormContext,
+  FormTemplate,
+  ID,
+  ManagementAgreement,
+  OutgoingMessage,
+  Property,
+} from "@/domain/types";
+import type { Locale } from "@/i18n";
+import type { AgreementRecord, Check } from "./checks";
+import { clean, get, patch, post, put, ApiDetailError } from "./http";
+import type * as Sample from "./api";
+import { CheckError } from "./helpers";
+
+// Types from the sample module, helpers from helpers.ts: nothing here loads the sample data, so the
+// built app does not contain it.
+export type * from "./api";
+export * from "./helpers";
+
+type Row<T> = Promise<T>;
+const read = async <T>(p: Promise<unknown>): Row<T> => clean<T>(await p);
+
+// ---------- customers, properties, tenants ----------
+
+export const listCustomers = (): Row<Sample.CustomerRow[]> => read(get("/customers"));
+export const getCustomer = (id: ID): Row<Sample.CustomerDetail> => read(get(`/customers/${id}`));
+export const listProperties = (): Row<Sample.PropertyRow[]> => read(get("/properties"));
+export const getProperty = (id: ID): Row<Sample.PropertyDetail> => read(get(`/properties/${id}`));
+export const listTenants = (): Row<Sample.TenantRow[]> => read(get("/tenants"));
+export const getTenant = (id: ID): Row<Sample.TenantDetail> => read(get(`/tenants/${id}`));
+
+/** The full ID number: the API checks the role and writes the reveal to the audit log. */
+export async function revealCustomerTaxId(id: ID): Promise<string | undefined> {
+  const r = await post<{ taxId: string | null }>(`/customers/${id}/reveal-tax-id`);
+  return r.taxId ?? undefined;
+}
+
+// ---------- issues and professionals ----------
+
+export const listIssues = (f: Sample.IssueFilter = {}): Row<Sample.IssueRow[]> =>
+  read(get("/issues", { status: f.status, urgency: f.urgency, customer_id: f.customerId, property_id: f.propertyId, q: f.q }));
+export const getIssue = (id: ID): Row<Sample.IssueDetail> => read(get(`/issues/${id}`));
+export const listProfessionals = (f: Sample.ProfessionalFilter = {}): Row<Sample.ProfessionalRow[]> =>
+  read(get("/professionals", { trade: f.trade, city: f.city, q: f.q }));
+export const listCities = (): Row<string[]> => read(get("/cities"));
+export const getProfessional = (id: ID): Row<Sample.ProfessionalDetail> => read(get(`/professionals/${id}`));
+export const professionalOptions = (issueId: ID): Row<Sample.ProfessionalOption[]> => read(get(`/issues/${issueId}/professional-options`));
+export const listServiceAreas = (): Row<Sample.ProfessionalRow["areas"]> => read(get("/service-areas"));
+export async function setIssueProfessional(issueId: ID, professionalId: ID | undefined): Promise<void> {
+  await put(`/issues/${issueId}/professional`, { professionalId: professionalId ?? null });
+}
+
+// ---------- templates, forms, organization ----------
+
+export const listFormTemplates = (): Row<FormTemplate[]> => read(get("/form-templates"));
+export const getFormTemplate = (id: ID): Row<FormTemplate> => read(get(`/form-templates/${id}`));
+export function saveFormTemplate(input: Omit<FormTemplate, "id" | "updatedAt"> & { id?: ID }): Row<FormTemplate> {
+  const { id, ...body } = input;
+  return read(id ? patch(`/form-templates/${id}`, body) : post("/form-templates", body));
+}
+export const listFormRecords = (context: FormContext): Row<{ id: ID; label: string }[]> => read(get("/forms/records", { context }));
+export const getFormValues = (context: FormContext, recordId: ID, locale: Locale): Promise<Record<string, string | undefined>> =>
+  read(get("/forms/values", { context, recordId, locale }));
+export const getOrganization = (): Row<Awaited<ReturnType<typeof Sample.getOrganization>>> => read(get("/organization"));
+
+// ---------- management agreements ----------
+
+/** A refusal with the reasons becomes the same CheckError the screens already handle. */
+async function checked<T>(p: Promise<unknown>): Promise<T> {
+  try {
+    return clean<T>(await p);
+  } catch (e) {
+    if (e instanceof ApiDetailError && e.code === "checks_failed") throw new CheckError(clean<Check[]>((e.detail as { checks: unknown }).checks));
+    throw e;
+  }
+}
+
+export const listAgreements = (f: { customerId?: ID } = {}): Row<Sample.AgreementRow[]> => read(get("/agreements", { customer_id: f.customerId }));
+export const getAgreement = (id: ID): Row<Sample.AgreementRow> => read(get(`/agreements/${id}`));
+export const createAgreement = (input: Omit<Sample.AgreementInput, "source" | "fileName">): Promise<ManagementAgreement> =>
+  checked(post("/agreements", input));
+export const checkNewAgreement = (input: Omit<Sample.AgreementInput, "source" | "fileName">): Row<Check[]> => read(post("/agreements/check", input));
+export const getAgreementRecord = (id: ID, locale?: Locale): Row<AgreementRecord> => read(get(`/agreements/${id}/record`, { locale }));
+export async function markAgreementSigned(id: ID, on?: string): Promise<void> {
+  await post(`/agreements/${id}/sign`, { on });
+}
+export const findCustomerMatches = (d: Partial<Sample.CustomerDetails>): Row<Sample.CustomerMatch[]> =>
+  read(post("/agreements/customer-matches", { taxId: d.taxId, email: d.email, phone: d.phone }));
+export const matchProperties = (addresses: string[]): Row<{ text: string; property?: Property }[]> =>
+  read(post("/agreements/property-matches", { addresses }));
+export const checkAgreementImport = (input: Sample.ImportAgreementInput): Row<Check[]> => read(post("/agreements/import/check", input));
+export const importAgreement = (input: Sample.ImportAgreementInput): Promise<Sample.ImportResult> => checked(post("/agreements/import", input));
+
+// ---------- payment requests and reminders ----------
+
+/** The daily job runs on the server (app.cli run-reminders), never from the browser. */
+export function runReminderJob(): never {
+  throw new Error("The reminder job runs on the server");
+}
+
+export async function listPaymentRequests(f: Sample.PaymentRequestFilter = {}): Promise<Sample.PaymentRequestRow[]> {
+  const rows = await read<Sample.PaymentRequestRow[]>(get("/payment-requests", { status: f.status, customer_id: f.customerId }));
+  // The API nests the customer and the property; the screens' type also has their ids flat.
+  return rows.map((r) => ({ ...r, customerId: r.customer.id, propertyId: r.property?.id }));
+}
+export async function listReminderRules(): Promise<Sample.ReminderRuleRow[]> {
+  const [rules, templates] = await Promise.all([read<(Sample.ReminderRuleRow & { templateName: string })[]>(get("/reminder-rules")), listFormTemplates()]);
+  return rules.map(({ templateName: _, ...r }) => ({ ...r, template: templates.find((t) => t.id === r.templateId)! }));
+}
+export async function setReminderRuleActive(id: ID, active: boolean): Promise<void> {
+  await patch(`/reminder-rules/${id}`, { active });
+}
+export const sendPaymentReminder = (requestId: ID, channel?: Channel): Row<OutgoingMessage> => read(post(`/payment-requests/${requestId}/send`, { channel }));
+export async function markMessageSent(messageId: ID): Promise<void> {
+  await post(`/messages/${messageId}/sent`);
+}
+export async function setPaymentRequestPaused(requestId: ID, paused: boolean, reason?: string, reviewDate?: string): Promise<void> {
+  await (paused ? post(`/payment-requests/${requestId}/pause`, { reason, reviewDate }) : post(`/payment-requests/${requestId}/resume`));
+}
+
+// ---------- to-do, dashboard, search ----------
+
+type ApiTodo = {
+  kind: Sample.TodoItem["kind"] | "review_paused";
+  priority: number;
+  issue?: Sample.IssueRow;
+  waitingDays?: number;
+  lease?: Sample.LeaseRow;
+  payment?: { id: ID; amountMinor: number; createdAt: string; method: string };
+  message?: OutgoingMessage;
+  customer?: Customer;
+  requestId?: ID;
+  requestNumber?: number;
+  reviewDate?: string;
+};
+
+export async function listTodo(): Promise<Sample.TodoItem[]> {
+  const items = await read<ApiTodo[]>(get("/todo"));
+  return items.map((t): Sample.TodoItem => {
+    switch (t.kind) {
+      case "urgent_issue":
+        return { kind: t.kind, priority: t.priority, issue: t.issue! };
+      case "approval":
+        return { kind: t.kind, priority: t.priority, issue: t.issue!, waitingDays: t.waitingDays ?? 0 };
+      case "verify_payment":
+        return { kind: t.kind, priority: t.priority, id: t.payment!.id, customer: t.customer!, amountMinor: t.payment!.amountMinor, reportedAt: t.payment!.createdAt, requestNumber: t.requestNumber };
+      case "lease_ending":
+        return { kind: t.kind, priority: t.priority, lease: t.lease! };
+      case "send_whatsapp":
+        return { kind: t.kind, priority: t.priority, message: t.message!, customer: t.customer!, requestNumber: t.requestNumber! };
+      case "review_paused":
+        return { kind: t.kind, priority: t.priority, customer: t.customer!, requestId: t.requestId!, requestNumber: t.requestNumber!, reviewDate: t.reviewDate! };
+    }
+  });
+}
+
+export const getDashboard = (): Row<Sample.Dashboard> => read(get("/dashboard"));
+export const search = (term: string): Row<Sample.SearchResult[]> => (term.trim() ? read(get("/search", { q: term })) : Promise.resolve([]));

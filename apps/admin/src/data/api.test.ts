@@ -58,7 +58,7 @@ describe("property hierarchy", () => {
   });
 
   it("counts only units in the dashboard occupancy, not buildings", async () => {
-    const { occupancy } = await api.getDashboard();
+    const occupancy = (await api.getDashboard()).occupancy!;
     const units = db.properties.filter((p) => !db.properties.some((c) => c.parentId === p.id));
     expect(occupancy.occupied + occupancy.vacant).toBe(units.length);
   });

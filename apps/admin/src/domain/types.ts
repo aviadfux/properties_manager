@@ -260,7 +260,8 @@ export type OutgoingMessage = {
   body: string;
   // WhatsApp is not integrated: a WhatsApp message is prepared as "ready" and sent by hand
   // from a pre-filled chat (wa.me link); email is sent by the system.
-  status: "ready" | "queued" | "sent" | "delivered" | "failed";
+  // withdrawn: prepared but never sent (the request was paid, paused or cancelled, or a newer message replaced it).
+  status: "ready" | "queued" | "sent" | "delivered" | "failed" | "withdrawn";
   at: ISODateTime;
 };
 

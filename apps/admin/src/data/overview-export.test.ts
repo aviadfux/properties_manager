@@ -28,7 +28,7 @@ it("exports the screens' answers for the API's tests", async () => {
   const d = await api.getDashboard();
   const dashboard = {
     issues: d.issues,
-    leasesEnding: d.leasesEnding.map((l) => ({ id: l.id, daysLeft: l.daysLeft })),
+    leasesEnding: d.leasesEnding!.map((l) => ({ id: l.id, daysLeft: l.daysLeft })),
     occupancy: d.occupancy,
   };
   const search = Object.fromEntries(await Promise.all(TERMS.map(async (q) => [q, await api.search(q)] as const)));
