@@ -14,4 +14,6 @@ Decided with the user 2026-12-13 (plan in docs/BUILD_PLAN.md, "Go-live on this c
 - Order: stage 5, stage 6 (screens on the API), Green Invoice, real-data setup. The user wants Claude to keep implementing in auto mode.
 
 **Why:** the user wants to start working with real data the next day.
+Status 2026-12-14: all built and committed locally (see `.claude/sessions/2026-12-13-go-live-green-invoice.md`); sandbox and real setup not yet run.
+
 **How to apply:** prioritize what blocks real use; commit locally after each step with tests passing; ask before pushing. Related: [[payments-stage-4-decisions]], [[security-first]], [[github-remote]].
