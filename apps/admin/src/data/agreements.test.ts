@@ -152,6 +152,16 @@ describe("agreements written elsewhere", () => {
     expect(x.terms).toMatchObject({ startDate: { value: "2026-03-01" }, endDate: { value: "2027-02-28" }, feePercent: { value: 6 } });
   });
 
+  it("works when the company has no phone or email yet, and knows its phone however it is written", () => {
+    const text = "## The managing company\nName: Example Management\nPhone: +972 3 555 0000\n## The owner\nName: Dana Katz\nPhone: 050-765-4321\nEmail: dana@example.com";
+    for (const company of [{ name: "Example Management" }, { name: "Example Management", phone: "03-555-0000" }, {}]) {
+      const x = extractAgreement(text, company);
+      expect(x.customer.name?.value).toBe("Dana Katz");
+      expect(x.customer.email?.value).toBe("dana@example.com");
+      if (company.phone) expect(x.customer.phone?.value).toBe("+972507654321"); // the company's own phone is skipped
+    }
+  });
+
   it("reads a value from the line after its label, as in a Word table", () => {
     const x = extractAgreement("## The owner\nName:\nDana Katz Ltd\nPhone:\n050-765-4321", own());
     expect(x.customer.name?.value).toBe("Dana Katz Ltd");

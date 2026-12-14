@@ -308,7 +308,10 @@ class _Reader:
     roles: tuple[str, ...]
 
     def is_own(self, v: str) -> bool:
-        return _same_text(v, self.own["name"]) or _same_text(v, self.own["email"]) or normalize_phone(v) == self.own["phone"]
+        """The company's own name, email or phone (any may be empty), however the phone is written."""
+        name, email, phone = self.own.get("name") or "", self.own.get("email") or "", self.own.get("phone") or ""
+        own_phone = normalize_phone(phone) if phone else None
+        return bool((name and _same_text(v, name)) or (email and _same_text(v, email)) or (own_phone and normalize_phone(v) == own_phone))
 
     @property
     def party_labeled(self) -> list[Labeled]:

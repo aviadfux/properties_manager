@@ -101,6 +101,15 @@ def test_word_text_keeps_only_real_text():
 # ---------- management agreements: what only the server reads ----------
 
 
+def test_the_company_may_have_no_phone_or_email_and_its_phone_is_known_however_written():
+    text = "## The managing company\nName: Example Management\nPhone: +972 3 555 0000\n## The owner\nName: Dana Katz\nPhone: 050-765-4321"
+    for own in ({"name": "Example Management", "phone": "", "email": ""}, {"name": "Example Management", "phone": "03-555-0000", "email": ""}):
+        x = extract_agreement(text, own)
+        assert x["customer"]["name"]["value"] == "Dana Katz"
+        if own["phone"]:
+            assert x["customer"]["phone"]["value"] == "+972507654321"  # the company's own phone is skipped
+
+
 def test_co_owners_are_read_with_their_details():
     x = extract_agreement(SCREENS["extracts"]["co_owners"]["text"], OWN)
     assert x["customer"]["name"]["value"] == "אבי פרץ"

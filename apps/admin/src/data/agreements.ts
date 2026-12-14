@@ -40,7 +40,8 @@ export type AgreementExtract = {
 };
 
 /** Values of the management company itself, which appear in every agreement and are not the owner's. */
-export type OwnValues = { name: string; phone: string; email: string };
+/** The company's own details, which appear in every contract and are never taken for a party's. Any may be missing. */
+export type OwnValues = { name?: string; phone?: string; email?: string };
 
 type Role = "owner" | "company" | "property" | "other";
 
@@ -271,7 +272,9 @@ const sameText = (a: string, b: string) => a.replace(/[\s"'״׳.-]/g, "").toLowe
 
 export function extractAgreement(text: string, own: OwnValues): AgreementExtract {
   const { lines, labeled } = scan(text);
-  const isOwn = (v: string) => sameText(v, own.name) || sameText(v, own.email) || normalizePhone(v) === own.phone;
+  const ownPhone = own.phone ? normalizePhone(own.phone) : undefined;
+  const isOwn = (v: string) =>
+    (!!own.name && sameText(v, own.name)) || (!!own.email && sameText(v, own.email)) || (!!ownPhone && normalizePhone(v) === ownPhone);
   // The owner's details: from the owner's section first, then from sections about nothing in particular.
   const partyLabeled = [...labeled.filter((l) => l.role === "owner"), ...labeled.filter((l) => l.role === "other")].filter((l) => !isOwn(l.value));
   const partyLines = lines.filter((l) => l.role === "owner" || l.role === "other");
