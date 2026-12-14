@@ -19,6 +19,7 @@ const NAV: { to: string; key: keyof ReturnType<typeof useI18n>["t"]["nav"]; icon
   { to: "/payments", key: "payments", icon: "send" },
   { to: "/agreements", key: "agreements", icon: "agreement" },
   { to: "/forms", key: "forms", icon: "file" },
+  { to: "/settings", key: "settings", icon: "shield" },
 ];
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {

@@ -11,6 +11,7 @@ const ICON: Record<TodoItem["kind"], { name: IconName; tone: string }> = {
   lease_ending: { name: "file", tone: "bg-slate-100 text-slate-700" },
   send_whatsapp: { name: "whatsapp", tone: "bg-emerald-100 text-emerald-800" },
   review_paused: { name: "clock", tone: "bg-slate-100 text-slate-700" },
+  document_failed: { name: "alert", tone: "bg-red-100 text-red-800" },
 };
 
 /** The "Needs attention" list: shared by the dashboard strip (limit) and the full To-do page. */
@@ -68,6 +69,14 @@ export function TodoList({ items, limit }: { items: TodoItem[]; limit?: number }
           badge: null,
           to: "/payments",
           action: t.todo.actions.review,
+        };
+      case "document_failed":
+        return {
+          title: `${item.document.customerName} · #${item.requestNumber} · ${fmt.money(item.document.amountMinor)}`,
+          sub: item.document.error ?? "",
+          badge: null,
+          to: "/payments?tab=documents",
+          action: t.todo.actions.open,
         };
     }
   }

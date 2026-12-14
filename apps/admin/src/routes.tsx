@@ -11,6 +11,7 @@ import { NotFound } from "@/pages/NotFound";
 import { Payments } from "@/pages/Payments";
 import { ProfessionalDetail, Professionals } from "@/pages/Professionals";
 import { Properties, PropertyDetail } from "@/pages/Properties";
+import { Settings } from "@/pages/Settings";
 import { TenantDetail, Tenants } from "@/pages/Tenants";
 import { Todo } from "@/pages/Todo";
 
@@ -42,6 +43,7 @@ export const routes: RouteObject[] = [
       { path: "/agreements/:id", element: <AgreementDetail /> },
       { path: "/forms", element: <Forms /> },
       { path: "/forms/:id", element: <FormEditor /> },
+      { path: "/settings", element: <Settings /> },
       { path: "*", element: <NotFound /> },
     ],
   },

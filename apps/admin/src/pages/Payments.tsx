@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { useSearchParams } from "react-router";
 import { ChannelBadge, WhatsAppSendButton } from "@/components/Channel";
+import { DocumentList, NewRequestForm, RequestPanel } from "@/components/PaymentActions";
 import { Badge, Card, Empty, EntityLink, Loaded, Ltr, PageHeader, Table, Tabs, Td, type Tone } from "@/components/ui";
 import {
   listPaymentRequests,
@@ -13,6 +15,7 @@ import {
 } from "@/data/api";
 import type { OutgoingMessage, PaymentRequestStatus } from "@/domain/types";
 import { useI18n } from "@/i18n";
+import { primary } from "./Forms";
 import { select } from "./Professionals";
 
 const statusTone: Record<PaymentRequestStatus, Tone> = {
@@ -61,7 +64,9 @@ function RequestActions({ r }: { r: PaymentRequestRow }) {
 /** Payment requests with their reminder state; also used on the customer card. */
 export function PaymentRequestTable({ rows, hideCustomer = false }: { rows: PaymentRequestRow[]; hideCustomer?: boolean }) {
   const { t, fmt } = useI18n();
+  const [open, setOpen] = useState<string | null>(null);
   if (!rows.length) return <Empty />;
+  const columns = hideCustomer ? 7 : 8;
   return (
     <Table
       head={[
@@ -76,8 +81,24 @@ export function PaymentRequestTable({ rows, hideCustomer = false }: { rows: Paym
       ]}
     >
       {rows.map((r) => (
-        <tr key={r.id} className={r.overdueDays > 14 && r.status !== "paused" ? "bg-red-50/50" : ""}>
-          <Td className="text-muted">{r.number}</Td>
+        <Fragment key={r.id}>
+        <tr className={r.overdueDays > 14 && r.status !== "paused" ? "bg-red-50/50" : ""}>
+          <Td className="text-muted">
+            <button
+              type="button"
+              className="font-semibold text-brand-700 underline"
+              aria-expanded={open === r.id}
+              aria-label={t.payments.details(r.number)}
+              onClick={() => setOpen(open === r.id ? null : r.id)}
+            >
+              {r.number}
+            </button>
+            {(r.payments ?? []).some((p) => p.status === "pending") && (
+              <div className="mt-1">
+                <Badge color="amber">{t.payments.toVerify}</Badge>
+              </div>
+            )}
+          </Td>
           {!hideCustomer && (
             <Td>
               <EntityLink to={`/customers/${r.customer.id}`}>{r.customer.name}</EntityLink>
@@ -125,6 +146,14 @@ export function PaymentRequestTable({ rows, hideCustomer = false }: { rows: Paym
             <RequestActions r={r} />
           </Td>
         </tr>
+        {open === r.id && (
+          <tr>
+            <td colSpan={columns} className="p-2">
+              <RequestPanel r={r} />
+            </td>
+          </tr>
+        )}
+        </Fragment>
       ))}
     </Table>
   );
@@ -194,11 +223,14 @@ function Schedule() {
   );
 }
 
-type Tab = "requests" | "schedule" | "messages";
+type Tab = "requests" | "schedule" | "messages" | "documents";
+const TABS: Tab[] = ["requests", "schedule", "messages", "documents"];
 
 export function Payments() {
   const { t } = useI18n();
-  const [tab, setTab] = useState<Tab>("requests");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => TABS.find((k) => k === params.get("tab")) ?? "requests");
+  const [creating, setCreating] = useState(false);
   const [status, setStatus] = useState<NonNullable<PaymentRequestFilter["status"]>>("open");
   const requests = useQuery({ queryKey: ["payment-requests", status], queryFn: () => listPaymentRequests({ status }) });
   const all = useQuery({ queryKey: ["payment-requests", "all"], queryFn: () => listPaymentRequests({ status: "all" }) });
@@ -209,7 +241,22 @@ export function Payments() {
 
   return (
     <>
-      <PageHeader title={t.payments.title} intro={t.payments.intro} />
+      <PageHeader
+        title={t.payments.title}
+        intro={t.payments.intro}
+        actions={
+          !creating && (
+            <button type="button" className={primary} onClick={() => setCreating(true)}>
+              {t.payments.newRequest}
+            </button>
+          )
+        }
+      />
+      {creating && (
+        <Card title={t.payments.newRequest} className="mb-6">
+          <NewRequestForm onDone={() => setCreating(false)} />
+        </Card>
+      )}
       <Card className="mb-6">
         <p className="text-sm">{t.payments.autoNote}</p>
         <p className="mt-1 text-xs text-amber-900">{t.payments.sampleNote}</p>
@@ -231,6 +278,7 @@ export function Payments() {
           { key: "requests", label: t.payments.tabs.requests },
           { key: "schedule", label: t.payments.tabs.schedule },
           { key: "messages", label: t.payments.tabs.messages, count: messages.length },
+          { key: "documents", label: t.payments.tabs.documents },
         ]}
       />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
@@ -262,6 +310,7 @@ export function Payments() {
         )}
         {tab === "schedule" && <Schedule />}
         {tab === "messages" && <Loaded query={all}>{() => <MessageLog messages={messages} />}</Loaded>}
+        {tab === "documents" && <DocumentList />}
       </div>
     </>
   );

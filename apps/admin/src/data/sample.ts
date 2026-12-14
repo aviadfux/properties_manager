@@ -39,6 +39,8 @@ export const organization = {
   email: "office@example.com",
   address: "רחוב הדוגמה 1, תל אביב",
   bankDetails: "בנק 12, סניף 345, חשבון 678901",
+  vatMode: "before_vat" as "before_vat" | "including_vat" | "exempt", // amounts before VAT, VAT added
+  vatRate: 18, // percent
 };
 
 export const users: User[] = [

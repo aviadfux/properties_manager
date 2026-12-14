@@ -30,6 +30,8 @@ const PAGES = [
   "/forms/ft1",
   "/forms/mt2",
   "/forms/new",
+  "/settings",
+  "/payments?tab=documents",
 ];
 
 describe("every page", () => {
@@ -114,6 +116,42 @@ describe("payment requests", () => {
     send.addEventListener("click", (e) => e.preventDefault()); // jsdom cannot open a new tab
     await user.click(send);
     await waitFor(() => expect(screen.queryByRole("link", { name: /Send in WhatsApp/ })).not.toBeInTheDocument());
+  });
+
+  it("creates a request before VAT: the customer is asked for the total with VAT", async () => {
+    const user = userEvent.setup();
+    renderApp("/payments");
+    await user.click(await screen.findByRole("button", { name: "New payment request" }));
+    await user.selectOptions(await screen.findByLabelText("Customer"), "David Miller");
+    await user.type(screen.getByLabelText("For"), "Repair contribution");
+    await user.type(screen.getByLabelText("Amount before VAT (₪)"), "1000");
+    expect(screen.getByText(/To pay: .*1,180.* including 18% VAT/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Create the request" }));
+    const row = (await screen.findByText("Repair contribution")).closest("tr")!;
+    expect(within(row).getByText(/1,180/)).toBeInTheDocument();
+  });
+
+  it("connects Green Invoice, then a verified payment gets its invoice-receipt", async () => {
+    const user = userEvent.setup();
+    const router = renderApp("/settings");
+    await user.type(await screen.findByLabelText("Key ID"), "sandbox-key-0001");
+    await user.type(screen.getByLabelText("Key secret"), "not-a-real-secret");
+    await user.click(screen.getByRole("button", { name: "Check and save" }));
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    expect(screen.getByText("…0001")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("not-a-real-secret")).not.toBeInTheDocument();
+
+    await router.navigate("/payments");
+    await user.click(await screen.findByRole("button", { name: "Details of request 2204" }));
+    await user.click(await screen.findByRole("button", { name: "Record payment" }));
+    await user.click(await screen.findByRole("button", { name: "Verify" }));
+    // Paid in full: the request leaves the open list, and its document is under Documents.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Details of request 2204" })).not.toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Documents (Green Invoice)" }));
+    const row = (await screen.findByText("#2204")).closest("tr")!;
+    expect(within(row).getByText(/Tax invoice-receipt/)).toHaveTextContent("Tax invoice-receipt · Issued");
+    expect(within(row).getByText("#50001")).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "David Miller" })).toBeInTheDocument();
   });
 
   it("lets the manager turn a reminder rule off", async () => {

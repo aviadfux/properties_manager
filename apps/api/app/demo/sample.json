@@ -7,7 +7,9 @@
     "phone": "+97235550100",
     "email": "office@example.com",
     "address": "רחוב הדוגמה 1, תל אביב",
-    "bankDetails": "בנק 12, סניף 345, חשבון 678901"
+    "bankDetails": "בנק 12, סניף 345, חשבון 678901",
+    "vatMode": "before_vat",
+    "vatRate": 18
   },
   "users": [
     {

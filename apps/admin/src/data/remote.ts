@@ -16,7 +16,7 @@ import type {
 } from "@/domain/types";
 import type { Locale } from "@/i18n";
 import type { AgreementRecord, Check } from "./checks";
-import { clean, get, patch, post, put, ApiDetailError } from "./http";
+import { clean, get, patch, post, put, request, ApiDetailError } from "./http";
 import type * as Sample from "./api";
 import { CheckError } from "./helpers";
 
@@ -126,15 +126,48 @@ export async function setPaymentRequestPaused(requestId: ID, paused: boolean, re
   await (paused ? post(`/payment-requests/${requestId}/pause`, { reason, reviewDate }) : post(`/payment-requests/${requestId}/resume`));
 }
 
+// ---------- new requests, payments received, Green Invoice ----------
+
+export const createPaymentRequest = (input: Sample.NewPaymentRequest): Row<Sample.PaymentRequestRow> => read(post("/payment-requests", input));
+export async function cancelPaymentRequest(requestId: ID, reason: string): Promise<void> {
+  await post(`/payment-requests/${requestId}/cancel`, { reason });
+}
+export async function recordPayment(requestId: ID, input: { amountMinor: number; paidOn: string; method?: Sample.PaymentRecord["method"]; note?: string }): Promise<void> {
+  await post(`/payment-requests/${requestId}/payments`, input);
+}
+export async function verifyPayment(paymentId: ID): Promise<void> {
+  await post(`/payments/${paymentId}/verify`);
+}
+export async function rejectPayment(paymentId: ID, reason: string): Promise<void> {
+  await post(`/payments/${paymentId}/reject`, { reason });
+}
+export const listDocuments = (f: { status?: Sample.IssuedDocument["status"]; paymentRequestId?: ID } = {}): Row<Sample.IssuedDocument[]> =>
+  read(get("/documents", { status: f.status, payment_request_id: f.paymentRequestId }));
+export const issueDocument = (paymentId: ID): Row<Sample.IssuedDocument> => read(post(`/payments/${paymentId}/document`));
+export const retryDocument = (documentId: ID): Row<Sample.IssuedDocument> => read(post(`/documents/${documentId}/retry`));
+export async function linkInvoicingClient(customerId: ID, clientId: string | undefined): Promise<void> {
+  await put(`/customers/${customerId}/invoicing-client`, { clientId: clientId ?? null });
+}
+export const getInvoicing = (): Row<Sample.InvoicingAccount> => read(get("/invoicing"));
+export const connectInvoicing = (input: { environment: "sandbox" | "production"; keyId: string; keySecret: string; issueOnVerify: boolean }): Row<Sample.InvoicingAccount> =>
+  read(put("/invoicing", input));
+export const setIssueOnVerify = (issueOnVerify: boolean): Row<Sample.InvoicingAccount> => read(patch("/invoicing", { issueOnVerify }));
+export const testInvoicing = (): Row<Sample.InvoicingAccount> => read(post("/invoicing/test"));
+export async function disconnectInvoicing(): Promise<void> {
+  await request("DELETE", "/invoicing");
+}
+export const updateOrganization = (changes: Partial<Sample.Organization>): Row<Sample.Organization> => read(patch("/organization", changes));
+
 // ---------- to-do, dashboard, search ----------
 
 type ApiTodo = {
-  kind: Sample.TodoItem["kind"] | "review_paused";
+  kind: Sample.TodoItem["kind"];
   priority: number;
   issue?: Sample.IssueRow;
   waitingDays?: number;
   lease?: Sample.LeaseRow;
   payment?: { id: ID; amountMinor: number; createdAt: string; method: string };
+  document?: Sample.IssuedDocument;
   message?: OutgoingMessage;
   customer?: Customer;
   requestId?: ID;
@@ -158,6 +191,8 @@ export async function listTodo(): Promise<Sample.TodoItem[]> {
         return { kind: t.kind, priority: t.priority, message: t.message!, customer: t.customer!, requestNumber: t.requestNumber! };
       case "review_paused":
         return { kind: t.kind, priority: t.priority, customer: t.customer!, requestId: t.requestId!, requestNumber: t.requestNumber!, reviewDate: t.reviewDate! };
+      case "document_failed":
+        return { kind: t.kind, priority: t.priority, document: t.document!, requestNumber: t.requestNumber! };
     }
   });
 }

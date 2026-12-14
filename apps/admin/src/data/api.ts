@@ -1023,6 +1023,7 @@ export type PaymentRequestRow = PaymentRequest & {
   nextReminder?: { date: string; channel: Channel; templateName: string };
   messages: OutgoingMessage[]; // newest first
   ready?: OutgoingMessage; // a WhatsApp message waiting to be sent by hand
+  payments: PaymentRecord[]; // received, as recorded (pending, verified or rejected)
 };
 
 function toPaymentRequestRow(r: PaymentRequest): PaymentRequestRow {
@@ -1042,6 +1043,7 @@ function toPaymentRequestRow(r: PaymentRequest): PaymentRequestRow {
     },
     messages: db.outgoingMessages.filter((m) => m.paymentRequestId === r.id).sort((a, b) => b.at.localeCompare(a.at)),
     ready: db.outgoingMessages.find((m) => m.paymentRequestId === r.id && m.status === "ready"),
+    payments: samplePayments.filter((p) => p.paymentRequestId === r.id),
   };
 }
 
@@ -1098,6 +1100,164 @@ export function setPaymentRequestPaused(requestId: ID, paused: boolean, reason?:
   return delay(undefined);
 }
 
+// ---------- new requests, payments received, Green Invoice documents ----------
+// The sample keeps these in memory so the screens can be tried without the API; the API holds the rules
+// (app/routers/payments.py, app/invoicing.py).
+
+export type VatMode = "before_vat" | "including_vat" | "exempt";
+export type Organization = Awaited<ReturnType<typeof getOrganization>>;
+
+export type NewPaymentRequest = { customerId: ID; propertyId?: ID; description: string; amountMinor: number; issueDate?: string; dueDate: string };
+
+/** A payment received, as recorded: it counts once verified. */
+export type PaymentRecord = {
+  id: ID;
+  paymentRequestId: ID;
+  amountMinor: number;
+  paidOn: string;
+  method: "bank_transfer" | "other";
+  note?: string;
+  status: "pending" | "verified" | "rejected";
+  rejectedReason?: string;
+  createdAt: string;
+};
+
+/** An invoice-receipt (320) or receipt (400) issued in Green Invoice for a verified payment. */
+export type IssuedDocument = {
+  id: ID;
+  paymentId: ID;
+  paymentRequestId: ID;
+  requestNumber: number;
+  customerId: ID;
+  customerName: string;
+  environment: "sandbox" | "production";
+  documentType: number;
+  amountMinor: number;
+  status: "pending" | "issued" | "failed";
+  attempts: number;
+  number?: string;
+  url?: string;
+  error?: string;
+  issuedAt?: string;
+  createdAt: string;
+};
+
+export type InvoicingAccount = {
+  connected: boolean;
+  provider?: string;
+  environment?: "sandbox" | "production";
+  keyHint?: string;
+  issueOnVerify: boolean;
+  checkedAt?: string;
+};
+
+const samplePayments: PaymentRecord[] = [];
+const sampleDocuments: IssuedDocument[] = [];
+let sampleInvoicing: InvoicingAccount = { connected: false, issueOnVerify: false };
+
+export function createPaymentRequest(input: NewPaymentRequest): Promise<PaymentRequestRow> {
+  if (input.dueDate < (input.issueDate ?? today())) return Promise.reject(new Error("due_before_issue"));
+  const number = Math.max(1000, ...db.paymentRequests.map((r) => r.number)) + 1;
+  const r = { id: `rq${db.paymentRequests.length + 1}-${number}`, number, ...input, issueDate: input.issueDate ?? today(), paidMinor: 0, currency: "ILS" as const, status: "scheduled" as const };
+  db.paymentRequests.push(r);
+  return delay(toPaymentRequestRow(r));
+}
+
+export function cancelPaymentRequest(requestId: ID, _reason: string): Promise<void> {
+  const r = find(db.paymentRequests, requestId);
+  if (samplePayments.some((p) => p.paymentRequestId === requestId && p.status !== "rejected")) return Promise.reject(new Error("has_payments"));
+  r.status = "cancelled";
+  return delay(undefined);
+}
+
+export function recordPayment(requestId: ID, input: { amountMinor: number; paidOn: string; method?: PaymentRecord["method"]; note?: string }): Promise<void> {
+  find(db.paymentRequests, requestId);
+  samplePayments.push({ id: `pay${samplePayments.length + 1}`, paymentRequestId: requestId, method: "bank_transfer", ...input, status: "pending", createdAt: new Date().toISOString() });
+  return delay(undefined);
+}
+
+export function verifyPayment(paymentId: ID): Promise<void> {
+  const p = find(samplePayments, paymentId);
+  const r = find(db.paymentRequests, p.paymentRequestId);
+  p.status = "verified";
+  r.paidMinor += p.amountMinor;
+  if (r.status !== "paused") r.status = r.paidMinor >= r.amountMinor ? "paid" : "partially_paid";
+  if (sampleInvoicing.connected && sampleInvoicing.issueOnVerify) return issueDocument(paymentId).then(() => undefined);
+  return delay(undefined);
+}
+
+export function rejectPayment(paymentId: ID, reason: string): Promise<void> {
+  Object.assign(find(samplePayments, paymentId), { status: "rejected", rejectedReason: reason });
+  return delay(undefined);
+}
+
+export function listDocuments(filter: { status?: IssuedDocument["status"]; paymentRequestId?: ID } = {}): Promise<IssuedDocument[]> {
+  return delay(sampleDocuments.filter((d) => (!filter.status || d.status === filter.status) && (!filter.paymentRequestId || d.paymentRequestId === filter.paymentRequestId)));
+}
+
+/** In the sample, a document is "issued" at once with an invented number; nothing is sent anywhere. */
+export function issueDocument(paymentId: ID): Promise<IssuedDocument> {
+  const existing = sampleDocuments.find((d) => d.paymentId === paymentId);
+  if (existing) return delay(existing);
+  if (!sampleInvoicing.connected) return Promise.reject(new Error("not_connected"));
+  const p = find(samplePayments, paymentId);
+  const r = find(db.paymentRequests, p.paymentRequestId);
+  const doc: IssuedDocument = {
+    id: `doc${sampleDocuments.length + 1}`,
+    paymentId,
+    paymentRequestId: r.id,
+    requestNumber: r.number,
+    customerId: r.customerId,
+    customerName: find(db.customers, r.customerId).name,
+    environment: sampleInvoicing.environment ?? "sandbox",
+    documentType: db.organization.vatMode === "exempt" ? 400 : 320,
+    amountMinor: p.amountMinor,
+    status: "issued",
+    attempts: 1,
+    number: String(50001 + sampleDocuments.length),
+    issuedAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+  };
+  sampleDocuments.push(doc);
+  return delay(doc);
+}
+
+export function retryDocument(documentId: ID): Promise<IssuedDocument> {
+  return delay(find(sampleDocuments, documentId));
+}
+
+export function linkInvoicingClient(_customerId: ID, _clientId: string | undefined): Promise<void> {
+  return delay(undefined);
+}
+
+export function getInvoicing(): Promise<InvoicingAccount> {
+  return delay(sampleInvoicing);
+}
+
+export function connectInvoicing(input: { environment: "sandbox" | "production"; keyId: string; keySecret: string; issueOnVerify: boolean }): Promise<InvoicingAccount> {
+  sampleInvoicing = { connected: true, provider: "greeninvoice", environment: input.environment, keyHint: input.keyId.slice(-4), issueOnVerify: input.issueOnVerify, checkedAt: new Date().toISOString() };
+  return delay(sampleInvoicing);
+}
+
+export function setIssueOnVerify(issueOnVerify: boolean): Promise<InvoicingAccount> {
+  sampleInvoicing = { ...sampleInvoicing, issueOnVerify };
+  return delay(sampleInvoicing);
+}
+
+export function testInvoicing(): Promise<InvoicingAccount> {
+  return sampleInvoicing.connected ? delay({ ...sampleInvoicing, checkedAt: new Date().toISOString() }) : Promise.reject(new Error("not_connected"));
+}
+
+export function disconnectInvoicing(): Promise<void> {
+  sampleInvoicing = { connected: false, issueOnVerify: false };
+  return delay(undefined);
+}
+
+export function updateOrganization(patch: Partial<Organization>): Promise<Organization> {
+  Object.assign(db.organization, patch);
+  return delay(db.organization);
+}
+
 // ---------- to-do and dashboard ----------
 
 export type TodoItem =
@@ -1107,7 +1267,9 @@ export type TodoItem =
   | { kind: "lease_ending"; priority: number; lease: LeaseRow }
   | { kind: "send_whatsapp"; priority: number; message: OutgoingMessage; customer: Customer; requestNumber: number }
   // A paused payment request whose review date has come (from the API; the sample has none).
-  | { kind: "review_paused"; priority: number; customer: Customer; requestId: ID; requestNumber: number; reviewDate: string };
+  | { kind: "review_paused"; priority: number; customer: Customer; requestId: ID; requestNumber: number; reviewDate: string }
+  // A Green Invoice document that failed: to retry (from the API).
+  | { kind: "document_failed"; priority: number; document: IssuedDocument; requestNumber: number };
 
 /** Everything that needs a decision, most urgent first (spec §3 "Needs attention"). */
 export function listTodo(): Promise<TodoItem[]> {

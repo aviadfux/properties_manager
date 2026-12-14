@@ -100,7 +100,7 @@ Goal: the company works with its real data on this computer, in the browser, on 
 | 4 | **VAT as a company setting** | Amounts before VAT (VAT added, as "plus VAT" in the agreements), amounts including VAT, or an exempt dealer (no VAT, receipts only); VAT rate in the settings. Set by the Managing Director; confirmed with the accountant |
 | 5 | **The real-data setup** | A separate database for real data, empty (demo data refused), with its own keys; first registration from the browser; daily backups (`pg_dump`) to a folder outside the repository and a tested restore; the reminder job and the backup scheduled with Windows Task Scheduler; a step-by-step guide (README) |
 
-Progress: step 1 done (2026-12-13). Step 2: the screens read from the API (`src/data/remote.ts`), done; the actions are in progress. Step 5: the database, serving, backups, restore check and daily job are built (`docs/RUNBOOK.md`); not yet run on the real data.
+Progress (2026-12-14): step 1 done. Step 2: the screens read from the API (`src/data/remote.ts`); new requests, recording, verifying and rejecting payments, cancelling, and the company settings page are done; still to do: lease import from the screens and editing what an import created. Steps 3 and 4: done (Settings page and `/api/invoicing`; documents per verified payment) — not yet tried against the Green Invoice sandbox. Step 5: built (`docs/RUNBOOK.md`); not yet run on the real data.
 
 Real data comes in by importing the company's contracts (management agreements and leases) and checking every value before saving; corrections by editing. Claude never reads the real data: the user runs and checks it.
 

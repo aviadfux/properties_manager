@@ -249,3 +249,11 @@ def test_vat_modes_and_the_organization_setting(demo):
     assert out["vatMode"] == "including_vat" and out["vatRate"] == 17.0
     assert demo.client.patch("/api/organization", json={"vatMode": None}).status_code == 422
     assert demo.client.patch("/api/organization", json={"vatRate": 100}).status_code == 422
+
+
+def test_the_settings_page_clears_a_detail_with_null(demo):
+    # The page sends only what changed, and null for a detail that was cleared.
+    out = demo.client.patch("/api/organization", json={"phone": None, "email": None, "vatMode": "before_vat", "vatRate": 18})
+    assert out.status_code == 200, out.text
+    assert out.json().get("phone") is None and out.json().get("email") is None
+    assert demo.client.patch("/api/organization", json={"phone": ""}).status_code == 422  # why the page sends null
