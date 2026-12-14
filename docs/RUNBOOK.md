@@ -27,9 +27,9 @@ backup restores without them. Losing `.env.real` and keeping only backups loses 
    ```
    Optionally `--backup-dir D:\Backups\PropertyManager`. The folder must be outside the repository,
    preferably on a BitLocker-encrypted disk. Copy `.env.real` into your password manager now.
-3. Start everything:
+3. Start everything (from the project root, or `scripts\real\start.ps1` from `apps\api`):
    ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\real\start.ps1
+   powershell -ExecutionPolicy Bypass -File apps\api\scripts\real\start.ps1
    ```
    It starts the database, applies the migrations, and serves the app and the API at http://localhost:8000.
 4. Open http://localhost:8000. The system is empty, so it offers the first registration: your company,
@@ -40,7 +40,7 @@ backup restores without them. Losing `.env.real` and keeping only backups loses 
    saving and never overwrites existing details.
 6. Register the daily job (backup, then reminders) in Task Scheduler:
    ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\real\register-tasks.ps1
+   powershell -ExecutionPolicy Bypass -File apps\api\scripts\real\register-tasks.ps1
    ```
 7. Check that a backup restores (see below), now and after any change to the setup.
 
@@ -49,7 +49,7 @@ Payments page. Demo data cannot be added to this database (`seed-demo` refuses o
 
 ## Every day
 
-- Start: `scripts\real\start.ps1` (the database also starts on its own with Docker Desktop).
+- Start: `apps\api\scripts\real\start.ps1` (the database also starts on its own with Docker Desktop).
 - The daily job runs at 07:00, or as soon as the computer is on. Check `var\logs\daily.log` now and then:
   a line starting with `FAILED` needs attention.
 
