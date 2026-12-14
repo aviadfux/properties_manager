@@ -15,8 +15,10 @@ from app.db.models import (
     BillingFrequency,
     Channel,
     CustomerStatus,
+    DocumentStatus,
     FeeModel,
     FormContext,
+    InvoicingEnvironment,
     IssueCategory,
     IssueEventKind,
     IssueStatus,
@@ -32,6 +34,7 @@ from app.db.models import (
     RuleChannel,
     TemplateKind,
     Urgency,
+    VatMode,
 )
 
 
@@ -614,6 +617,8 @@ class OrganizationOut(Api):
     email: str | None = None
     address: str | None = None
     bank_details: str | None = None
+    vat_mode: VatMode = VatMode.before_vat
+    vat_rate: float = 18.0  # percent
 
 
 class OrganizationUpdate(Api):
@@ -625,6 +630,56 @@ class OrganizationUpdate(Api):
     email: EmailStr | None = None
     address: str | None = Field(default=None, max_length=300)
     bank_details: str | None = Field(default=None, max_length=300)
+    vat_mode: VatMode | None = None
+    vat_rate: Decimal | None = Field(default=None, ge=0, lt=100, max_digits=4, decimal_places=2)
+
+
+# ---------- invoicing (Green Invoice) ----------
+
+
+class InvoicingAccountOut(Api):
+    """The connection, without the key: it is never shown again once saved."""
+
+    connected: bool
+    provider: str | None = None
+    environment: InvoicingEnvironment | None = None
+    key_hint: str | None = None  # the key id's last characters
+    issue_on_verify: bool = False
+    checked_at: datetime | None = None
+
+
+class InvoicingAccountIn(Api):
+    environment: InvoicingEnvironment
+    key_id: str = Field(min_length=4, max_length=200)
+    key_secret: str = Field(min_length=4, max_length=400)
+    issue_on_verify: bool = True
+
+
+class InvoicingAccountUpdate(Api):
+    issue_on_verify: bool
+
+
+class IssuedDocumentOut(Api):
+    id: uuid.UUID
+    payment_id: uuid.UUID
+    payment_request_id: uuid.UUID
+    request_number: int
+    customer_id: uuid.UUID
+    customer_name: str
+    environment: InvoicingEnvironment
+    document_type: int  # 320 invoice-receipt, 400 receipt
+    amount_minor: int
+    status: DocumentStatus
+    attempts: int
+    number: str | None = None
+    url: str | None = None
+    error: str | None = None
+    issued_at: datetime | None = None
+    created_at: datetime
+
+
+class InvoicingClientIn(Api):
+    client_id: str | None = Field(default=None, max_length=64)  # empty: unlink
 
 
 def _body_not_empty(body: dict[Language, str] | None) -> None:
@@ -1092,7 +1147,7 @@ class ReminderRun(Api):
 class TodoItem(Api):
     """One thing that needs a decision. Which fields are set depends on `kind`."""
 
-    kind: Literal["urgent_issue", "approval", "verify_payment", "lease_ending", "send_whatsapp", "review_paused"]
+    kind: Literal["urgent_issue", "approval", "verify_payment", "lease_ending", "send_whatsapp", "review_paused", "document_failed"]
     priority: int  # 0 most urgent
     issue: IssueRow | None = None  # urgent_issue, approval
     waiting_days: int | None = None  # approval
@@ -1103,6 +1158,7 @@ class TodoItem(Api):
     request_id: uuid.UUID | None = None  # verify_payment, send_whatsapp, review_paused
     request_number: int | None = None
     review_date: date | None = None  # review_paused
+    document: IssuedDocumentOut | None = None  # document_failed: a Green Invoice document to retry
 
 
 class CollectionsOut(Api):

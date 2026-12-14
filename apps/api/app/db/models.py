@@ -213,6 +213,25 @@ class PaymentMethod(enum.StrEnum):
     other = "other"
 
 
+class VatMode(enum.StrEnum):
+    """How the company's amounts relate to VAT (a company setting, confirmed with the accountant)."""
+
+    before_vat = "before_vat"  # amounts are before VAT; VAT is added (a licensed dealer, "plus VAT")
+    including_vat = "including_vat"  # amounts already include VAT (a licensed dealer)
+    exempt = "exempt"  # an exempt dealer: no VAT, receipts only
+
+
+class InvoicingEnvironment(enum.StrEnum):
+    sandbox = "sandbox"
+    production = "production"
+
+
+class DocumentStatus(enum.StrEnum):
+    pending = "pending"  # being issued, or the outcome is unknown: checked with the provider before any retry
+    issued = "issued"
+    failed = "failed"  # the provider refused it, or could not be reached; retried by a person
+
+
 # ---------- organizations and identity ----------
 
 
@@ -232,6 +251,8 @@ class Organization(Timestamps, Base):
     email: Mapped[str | None] = mapped_column(String(320))
     address: Mapped[str | None] = mapped_column(String(300))
     bank_details: Mapped[str | None] = mapped_column(EncryptedString(500))  # financial: encrypted at rest
+    vat_mode: Mapped[VatMode] = mapped_column(enum_column(VatMode), default=VatMode.before_vat)
+    vat_rate: Mapped[Decimal] = mapped_column(Numeric(4, 2), default=Decimal("18.00"))  # percent
 
 
 class User(Timestamps, Base):
@@ -338,6 +359,7 @@ class Customer(OrgRow, Base):
     preferred_channel: Mapped[Channel] = mapped_column(enum_column(Channel), default=Channel.whatsapp)
     status: Mapped[CustomerStatus] = mapped_column(enum_column(CustomerStatus), default=CustomerStatus.active)
     notes: Mapped[str | None] = mapped_column(Text)
+    invoicing_client_id: Mapped[str | None] = mapped_column(String(64))  # the same customer in Green Invoice
 
     @classmethod
     def __extra_args__(cls) -> tuple:
@@ -753,4 +775,63 @@ class OutgoingMessage(OrgRow, Base):
             org_fk("template_id", "form_templates"),
             UniqueConstraint("payment_request_id", "rule_id"),
             Index("ix_outgoing_messages_status", "organization_id", "status"),
+        )
+
+
+# ---------- invoicing (Green Invoice / morning) ----------
+
+
+class InvoicingAccount(OrgRow, Base):
+    """The organization's connection to its invoicing provider: one per organization. The API key is
+    encrypted at rest and never returned; only the Managing Director sets it (docs/SECURITY.md)."""
+
+    __tablename__ = "invoicing_accounts"
+
+    provider: Mapped[str] = mapped_column(String(32), default="greeninvoice")
+    environment: Mapped[InvoicingEnvironment] = mapped_column(enum_column(InvoicingEnvironment))
+    key_id: Mapped[str] = mapped_column(EncryptedString(500))
+    key_secret: Mapped[str] = mapped_column(EncryptedString(500))
+    key_hint: Mapped[str] = mapped_column(String(8))  # the key id's last characters, to recognise it
+    issue_on_verify: Mapped[bool] = mapped_column(Boolean, default=True)
+    connected_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (UniqueConstraint("organization_id", name="uq_invoicing_accounts_one_per_organization"),)
+
+
+class IssuedDocument(OrgRow, Base):
+    """An invoice-receipt (320) or receipt (400) for a verified payment, issued in the provider.
+
+    One per payment (unique): a payment is never invoiced twice. `reference` is written into the
+    document's description, so a document whose outcome is unknown can be found before any retry.
+    The API may add rows and change only the outcome columns (column-level grant in the migration).
+    """
+
+    __tablename__ = "issued_documents"
+
+    payment_id: Mapped[uuid.UUID] = mapped_column()
+    provider: Mapped[str] = mapped_column(String(32))
+    environment: Mapped[InvoicingEnvironment] = mapped_column(enum_column(InvoicingEnvironment))
+    document_type: Mapped[int] = mapped_column(SmallInteger)  # 320 invoice-receipt, 400 receipt
+    reference: Mapped[str] = mapped_column(String(32))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    requested_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[DocumentStatus] = mapped_column(enum_column(DocumentStatus), default=DocumentStatus.pending)
+    attempts: Mapped[int] = mapped_column(SmallInteger, default=0)
+    external_id: Mapped[str | None] = mapped_column(String(64))
+    number: Mapped[str | None] = mapped_column(String(32))
+    url: Mapped[str | None] = mapped_column(String(500))
+    error: Mapped[str | None] = mapped_column(String(300))
+    issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            org_fk("payment_id", "payments"),
+            UniqueConstraint("organization_id", "payment_id"),
+            UniqueConstraint("reference"),
+            Index("ix_issued_documents_status", "organization_id", "status"),
+            CheckConstraint("(status = 'issued') = (issued_at IS NOT NULL)", name="issued_when_done"),
         )

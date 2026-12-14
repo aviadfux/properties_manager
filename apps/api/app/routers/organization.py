@@ -24,7 +24,7 @@ def get_organization(ctx: Ctx = Depends(current_ctx)) -> OrganizationOut:
 def update_organization(body: OrganizationUpdate, ctx: Ctx = Depends(require(Permission.settings_write))) -> OrganizationOut:
     org = ctx.db.get(Organization, ctx.organization_id)
     data = changes(body)
-    for required in ("name", "default_language"):
+    for required in ("name", "default_language", "vat_mode", "vat_rate"):
         if required in data and data[required] is None:
             raise HTTPException(422, f"{required}_required")
     if data.get("email"):

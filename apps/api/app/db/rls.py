@@ -23,6 +23,7 @@ APPEND_ONLY_TABLES = {"audit_events", "issue_events"}
 STATUS_ONLY_TABLES = {
     "payments": ("status", "decided_by", "decided_at", "rejected_reason", "updated_at"),
     "outgoing_messages": ("status", "sent_at", "attempts", "error", "updated_at"),
+    "issued_documents": ("status", "attempts", "external_id", "number", "url", "error", "issued_at", "updated_at"),
 }
 
 CURRENT_ORG = "NULLIF(current_setting('app.organization_id', true), '')::uuid"

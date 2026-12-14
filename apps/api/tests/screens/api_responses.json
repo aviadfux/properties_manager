@@ -340,7 +340,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -400,7 +400,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -479,7 +479,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -558,7 +558,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -625,7 +625,7 @@
             "assignee": {
               "id": "u1",
               "name": "מנהל ראשי",
-              "email": "manager+c440fa0c@example.com",
+              "email": "manager+8929cdbb@example.com",
               "role": "managing_director",
               "active": true
             },
@@ -689,7 +689,7 @@
             "assignee": {
               "id": "u1",
               "name": "מנהל ראשי",
-              "email": "manager+c440fa0c@example.com",
+              "email": "manager+8929cdbb@example.com",
               "role": "managing_director",
               "active": true
             },
@@ -753,7 +753,7 @@
             "assignee": {
               "id": "u1",
               "name": "מנהל ראשי",
-              "email": "manager+c440fa0c@example.com",
+              "email": "manager+8929cdbb@example.com",
               "role": "managing_director",
               "active": true
             },
@@ -891,7 +891,7 @@
             "assignee": {
               "id": "u1",
               "name": "מנהל ראשי",
-              "email": "manager+c440fa0c@example.com",
+              "email": "manager+8929cdbb@example.com",
               "role": "managing_director",
               "active": true
             },
@@ -2406,7 +2406,7 @@
         "assignee": {
           "id": "u2",
           "name": "דנה לוי",
-          "email": "dana+c440fa0c@example.com",
+          "email": "dana+8929cdbb@example.com",
           "role": "property_manager",
           "active": true
         },
@@ -2488,7 +2488,7 @@
         "assignee": {
           "id": "u2",
           "name": "דנה לוי",
-          "email": "dana+c440fa0c@example.com",
+          "email": "dana+8929cdbb@example.com",
           "role": "property_manager",
           "active": true
         },
@@ -2505,8 +2505,8 @@
             "electrical"
           ],
           "serviceAreaIds": [
-            "a3",
-            "a2"
+            "a2",
+            "a3"
           ],
           "extraCities": [
             "תל אביב"
@@ -2570,7 +2570,7 @@
         "assignee": {
           "id": "u2",
           "name": "דנה לוי",
-          "email": "dana+c440fa0c@example.com",
+          "email": "dana+8929cdbb@example.com",
           "role": "property_manager",
           "active": true
         },
@@ -2589,8 +2589,8 @@
             "other"
           ],
           "serviceAreaIds": [
-            "a2",
-            "a3"
+            "a3",
+            "a2"
           ],
           "extraCities": [
             "חולון"
@@ -2714,7 +2714,7 @@
             "assignee": {
               "id": "u2",
               "name": "דנה לוי",
-              "email": "dana+c440fa0c@example.com",
+              "email": "dana+8929cdbb@example.com",
               "role": "property_manager",
               "active": true
             },
@@ -2913,7 +2913,7 @@
             "assignee": {
               "id": "u2",
               "name": "דנה לוי",
-              "email": "dana+c440fa0c@example.com",
+              "email": "dana+8929cdbb@example.com",
               "role": "property_manager",
               "active": true
             },
@@ -2932,8 +2932,8 @@
                 "other"
               ],
               "serviceAreaIds": [
-                "a2",
-                "a3"
+                "a3",
+                "a2"
               ],
               "extraCities": [
                 "חולון"
@@ -3056,7 +3056,7 @@
             "assignee": {
               "id": "u2",
               "name": "דנה לוי",
-              "email": "dana+c440fa0c@example.com",
+              "email": "dana+8929cdbb@example.com",
               "role": "property_manager",
               "active": true
             },
@@ -3073,8 +3073,8 @@
                 "electrical"
               ],
               "serviceAreaIds": [
-                "a3",
-                "a2"
+                "a2",
+                "a3"
               ],
               "extraCities": [
                 "תל אביב"
@@ -4131,7 +4131,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -4191,7 +4191,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -4273,7 +4273,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -4333,7 +4333,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -4412,7 +4412,7 @@
       "assignee": {
         "id": "u2",
         "name": "דנה לוי",
-        "email": "dana+c440fa0c@example.com",
+        "email": "dana+8929cdbb@example.com",
         "role": "property_manager",
         "active": true
       },
@@ -4494,7 +4494,7 @@
       "assignee": {
         "id": "u2",
         "name": "דנה לוי",
-        "email": "dana+c440fa0c@example.com",
+        "email": "dana+8929cdbb@example.com",
         "role": "property_manager",
         "active": true
       },
@@ -4573,7 +4573,7 @@
       "assignee": {
         "id": "u2",
         "name": "דנה לוי",
-        "email": "dana+c440fa0c@example.com",
+        "email": "dana+8929cdbb@example.com",
         "role": "property_manager",
         "active": true
       },
@@ -4655,7 +4655,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -4790,7 +4790,7 @@
       "assignee": {
         "id": "u2",
         "name": "דנה לוי",
-        "email": "dana+c440fa0c@example.com",
+        "email": "dana+8929cdbb@example.com",
         "role": "property_manager",
         "active": true
       },
@@ -4807,8 +4807,8 @@
           "electrical"
         ],
         "serviceAreaIds": [
-          "a3",
-          "a2"
+          "a2",
+          "a3"
         ],
         "extraCities": [
           "תל אביב"
@@ -4872,7 +4872,7 @@
       "assignee": {
         "id": "u2",
         "name": "דנה לוי",
-        "email": "dana+c440fa0c@example.com",
+        "email": "dana+8929cdbb@example.com",
         "role": "property_manager",
         "active": true
       },
@@ -4891,8 +4891,8 @@
           "other"
         ],
         "serviceAreaIds": [
-          "a2",
-          "a3"
+          "a3",
+          "a2"
         ],
         "extraCities": [
           "חולון"
@@ -4956,7 +4956,7 @@
       "assignee": {
         "id": "u2",
         "name": "דנה לוי",
-        "email": "dana+c440fa0c@example.com",
+        "email": "dana+8929cdbb@example.com",
         "role": "property_manager",
         "active": true
       },
@@ -4973,8 +4973,8 @@
           "electrical"
         ],
         "serviceAreaIds": [
-          "a3",
-          "a2"
+          "a2",
+          "a3"
         ],
         "extraCities": [
           "תל אביב"
@@ -5038,7 +5038,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -5098,7 +5098,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -5117,8 +5117,8 @@
           "other"
         ],
         "serviceAreaIds": [
-          "a2",
-          "a3"
+          "a3",
+          "a2"
         ],
         "extraCities": [
           "חולון"
@@ -5182,7 +5182,7 @@
       "assignee": {
         "id": "u2",
         "name": "דנה לוי",
-        "email": "dana+c440fa0c@example.com",
+        "email": "dana+8929cdbb@example.com",
         "role": "property_manager",
         "active": true
       },
@@ -5201,8 +5201,8 @@
           "other"
         ],
         "serviceAreaIds": [
-          "a2",
-          "a3"
+          "a3",
+          "a2"
         ],
         "extraCities": [
           "חולון"
@@ -5266,7 +5266,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -5326,7 +5326,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -5408,7 +5408,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -5487,7 +5487,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -5603,7 +5603,7 @@
       "assignee": {
         "id": "u1",
         "name": "מנהל ראשי",
-        "email": "manager+c440fa0c@example.com",
+        "email": "manager+8929cdbb@example.com",
         "role": "managing_director",
         "active": true
       },
@@ -5864,8 +5864,8 @@
         "electrical"
       ],
       "serviceAreaIds": [
-        "a3",
-        "a2"
+        "a2",
+        "a3"
       ],
       "extraCities": [
         "תל אביב"
@@ -5875,15 +5875,6 @@
       "notes": null,
       "areas": [
         {
-          "id": "a3",
-          "name": "מזרח המרכז",
-          "cities": [
-            "פתח תקווה",
-            "ראש העין",
-            "אלעד"
-          ]
-        },
-        {
           "id": "a2",
           "name": "השרון",
           "cities": [
@@ -5891,6 +5882,15 @@
             "כפר סבא",
             "רעננה",
             "הוד השרון"
+          ]
+        },
+        {
+          "id": "a3",
+          "name": "מזרח המרכז",
+          "cities": [
+            "פתח תקווה",
+            "ראש העין",
+            "אלעד"
           ]
         }
       ],
@@ -5926,8 +5926,8 @@
         "other"
       ],
       "serviceAreaIds": [
-        "a2",
-        "a3"
+        "a3",
+        "a2"
       ],
       "extraCities": [
         "חולון"
@@ -5937,6 +5937,15 @@
       "notes": null,
       "areas": [
         {
+          "id": "a3",
+          "name": "מזרח המרכז",
+          "cities": [
+            "פתח תקווה",
+            "ראש העין",
+            "אלעד"
+          ]
+        },
+        {
           "id": "a2",
           "name": "השרון",
           "cities": [
@@ -5944,15 +5953,6 @@
             "כפר סבא",
             "רעננה",
             "הוד השרון"
-          ]
-        },
-        {
-          "id": "a3",
-          "name": "מזרח המרכז",
-          "cities": [
-            "פתח תקווה",
-            "ראש העין",
-            "אלעד"
           ]
         }
       ],
@@ -6047,8 +6047,8 @@
         "electrical"
       ],
       "serviceAreaIds": [
-        "a3",
-        "a2"
+        "a2",
+        "a3"
       ],
       "extraCities": [
         "תל אביב"
@@ -6058,15 +6058,6 @@
       "notes": null,
       "areas": [
         {
-          "id": "a3",
-          "name": "מזרח המרכז",
-          "cities": [
-            "פתח תקווה",
-            "ראש העין",
-            "אלעד"
-          ]
-        },
-        {
           "id": "a2",
           "name": "השרון",
           "cities": [
@@ -6074,6 +6065,15 @@
             "כפר סבא",
             "רעננה",
             "הוד השרון"
+          ]
+        },
+        {
+          "id": "a3",
+          "name": "מזרח המרכז",
+          "cities": [
+            "פתח תקווה",
+            "ראש העין",
+            "אלעד"
           ]
         }
       ],
@@ -6262,8 +6262,8 @@
         "other"
       ],
       "serviceAreaIds": [
-        "a2",
-        "a3"
+        "a3",
+        "a2"
       ],
       "extraCities": [
         "חולון"
@@ -6273,6 +6273,15 @@
       "notes": null,
       "areas": [
         {
+          "id": "a3",
+          "name": "מזרח המרכז",
+          "cities": [
+            "פתח תקווה",
+            "ראש העין",
+            "אלעד"
+          ]
+        },
+        {
           "id": "a2",
           "name": "השרון",
           "cities": [
@@ -6280,15 +6289,6 @@
             "כפר סבא",
             "רעננה",
             "הוד השרון"
-          ]
-        },
-        {
-          "id": "a3",
-          "name": "מזרח המרכז",
-          "cities": [
-            "פתח תקווה",
-            "ראש העין",
-            "אלעד"
           ]
         }
       ],
@@ -6467,7 +6467,7 @@
         "assignee": {
           "id": "u2",
           "name": "דנה לוי",
-          "email": "dana+c440fa0c@example.com",
+          "email": "dana+8929cdbb@example.com",
           "role": "property_manager",
           "active": true
         },
@@ -6546,7 +6546,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -6625,7 +6625,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -6712,7 +6712,7 @@
         "he": "# הסכם ניהול נכסים\nמס׳ הסכם: {{agreement.number}} · נערך ונחתם ביום {{today}}\n\nבין\n{{company.name}}, ח.פ. {{company.taxId}}\nמרח׳ {{company.address}}\n(להלן: \"חברת הניהול\") מצד אחד\n\nלבין\n{{customer.name}}, ת.ז. / ח.פ. {{customer.taxId}}\nמרח׳ {{customer.billingAddress}}\nטל׳: {{customer.phone}}\nדוא״ל: {{customer.email}}\n(להלן, ביחד ולחוד: \"המזמין\") מצד שני\n\nהואיל והמזמין הוא בעל הזכויות בנכסים המפורטים בנספח א׳ (להלן: \"הנכסים\");\nוהואיל והמזמין מעוניין שחברת הניהול תנהל את הנכסים עבורו, וחברת הניהול מסכימה לכך, כמפורט בהסכם זה;\nלפיכך הוסכם בין הצדדים כדלקמן:\n\n## 1. מבוא\n- המבוא והנספחים הם חלק בלתי נפרד מההסכם. כותרות הסעיפים נועדו לנוחות בלבד.\n\n## 2. הצהרות הצדדים\n- המזמין מצהיר שהוא בעל הזכויות בנכסים ומתחייב לשתף פעולה עם חברת הניהול ככל הנדרש לניהולם.\n- ידוע למזמין שחלק מהעבודות ייעשו בידי בעלי מקצוע חיצוניים, על חשבונו ובאישורו מראש.\n- חברת הניהול מצהירה שיש לה הידע וכוח האדם הנדרשים, ומתחייבת לפעול במסירות ובמקצועיות לשמירה על זכויות המזמין.\n\n## 3. המינוי\n- המזמין ממנה את חברת הניהול למנהלת הבלעדית של הנכסים בתקופת ההסכם, ומייפה את כוחה לגבות בשמו דמי שכירות ותשלומים אחרים, להשכיר את הנכסים ולפעול לביצוע ההסכם.\n\n## 4. תקופת ההסכם\n- ההסכם לתקופה של 12 חודשים לפחות מיום תחילתו, ולא יסתיים לפני תום תקופת השכירות של השוכר בנכס.\n- בתום התקופה ההסכם מתחדש מאליו בכל פעם לשנה נוספת, אלא אם צד הודיע בכתב, 3 חודשים מראש לפחות, שאינו מעוניין לחדשו.\n- חברת הניהול רשאית לסיים את ההסכם מיד אם המזמין לא שילם סכום שהוא חייב בו בתוך 14 יום מדרישה בכתב, או הפר את ההסכם ולא תיקן את ההפרה בתוך 14 יום.\n\n## 5. שירותי הניהול\n- איתור שוכרים ובדיקתם, ובדיקת הערבים מטעמם.\n- עריכת הסכמי שכירות, ופרוטוקול כניסה ויציאה המתעד את מצב הנכס.\n- גביית דמי שכירות, ועד בית וביטחונות, מעקב אחר קיום הסכמי השכירות ומענה שוטף לשוכרים.\n- עדכון הרשויות (עירייה, חשמל, מים) על חילופי מחזיקים.\n- טיפול בליקויים בידי בעלי מקצוע, באישור המזמין מראש; המזמין רשאי לבחור בעלי מקצוע מטעמו. עבודה שעלותה למזמין עולה על סף האישור שבנספח א׳ תבוצע רק בהסכמתו.\n- ייצוג משפטי אינו כלול בשירותי הניהול, וייעשה, אם יידרש, בהסכם נפרד.\n\n## 6. דמי ניהול\n- המזמין ישלם לחברת הניהול דמי ניהול כמפורט בנספח א׳. דמי הניהול כוללים את כל התמורה לחברת הניהול עבור שירותי הניהול.\n- הוצאות לבעלי מקצוע ישולמו בידי המזמין ישירות לבעל המקצוע, לפי הצעת מחיר שאושרה מראש.\n- דיווח לרשויות המס אינו כלול בדמי הניהול והוא באחריות המזמין.\n\n## 7. כללי\n- היחסים בין הצדדים הם יחסי מזמין וקבלן עצמאי, ולא יחסי עובד ומעביד.\n- חברת הניהול לא תמחה את זכויותיה לפי ההסכם בלי הסכמת המזמין בכתב מראש.\n- כל שינוי בהסכם ייעשה בכתב בלבד. הודעות יישלחו לכתובות הצדדים שבמבוא.\n- פרטיו האישיים של המזמין ישמשו רק לביצוע ההסכם ויישמרו בהתאם לחוק הגנת הפרטיות.\n\n## נספח א׳ – פרטי ההסכם\n### הבעלים\nשם: {{customer.name}}\nת.ז. / ח.פ.: {{customer.taxId}}\nטלפון: {{customer.phone}}\nדוא״ל: {{customer.email}}\nכתובת: {{customer.billingAddress}}\n### הנכסים המנוהלים\n{{agreement.properties}}\n### תנאים\nתקופת ההסכם: {{agreement.start}} – {{agreement.end}}\nדמי ניהול: {{agreement.fee}}\nמועד החיוב: {{agreement.billing}}\nסף לאישור הבעלים: {{agreement.approvalThreshold}}\n\n---\nהמזמין: ______________      חברת הניהול: ______________"
       },
       "importable": true,
-      "updatedAt": "2026-12-13T20:05:02.126924Z",
+      "updatedAt": "2026-12-13T20:24:40.648563Z",
       "missingRequired": {}
     },
     {
@@ -6725,7 +6725,7 @@
         "he": "{{today}}\nלכבוד {{customer.name}} (להלן: \"המזמין\")\n\n# הצעת מחיר לשירותי ניהול\nהנדון: {{property.kind}} ב{{property.city}}\n\nתודה על פנייתכם. להלן הצעתנו לניהול הנכס.\n\n## שירותי הניהול\n- סקר שוק לקביעת דמי שכירות מתאימים באזור הנכס.\n- איתור שוכרים ובדיקתם.\n- עריכת הסכם שכירות מקצועי, בליווי עורך דין.\n- גביית ביטחונות מתאימים.\n- פרוטוקול כניסה ויציאה המתעד את מצב הנכס.\n- גביית דמי השכירות ומעקב אחר קיום הסכם השכירות.\n- קשר שוטף עם השוכרים ומענה זמין עבורם.\n- העברת חשבונות העירייה, החשמל, המים והגז על שם השוכר.\n- טיפול בליקויים בידי בעלי מקצוע, באישורכם מראש.\n- מכתבי התראה על הפרות השוכר, וטיפול מולו בידי עורך דין החברה.\n\nהשירות ניתן בשיתוף פעולה מלא איתכם.\n\n## התמורה\nדמי ניהול: {{agreement.fee}}, לאורך כל תקופת הסכם השכירות. החיוב {{agreement.billing}}.\n\nנשמח לעמוד לרשותכם.\n\nבברכה,\n{{company.representative}}\n{{company.name}} · {{company.phone}} · {{company.email}}"
       },
       "importable": false,
-      "updatedAt": "2026-12-13T20:05:02.126924Z",
+      "updatedAt": "2026-12-13T20:24:40.648563Z",
       "missingRequired": {}
     },
     {
@@ -6738,7 +6738,7 @@
         "he": "# ייפוי כוח\nאנו הח״מ:\n{{agreement.owners}}\nממנים בזה את {{company.representative}} מטעם {{company.name}} להיות באי כוחנו, ולעשות בשמנו ובמקומנו את כל הפעולות הבאות, או חלק מהן, בנוגע לנכס ב{{property.fullAddress}}, הידוע כגוש {{property.block}} חלקה {{property.parcel}} (להלן: \"הנכס\"):\n\n- לנהל את הנכס ולהשכירו, כולו או חלקו, ובכלל זה לערוך ולבטל חוזים מכל סוג עם רשויות, תאגידים ויחידים.\n- לייצג אותנו בפני רשויות המדינה, רשויות מקומיות, תאגידים ויחידים בכל עניין הנוגע לנכס.\n- לחתום בשמנו על כל מסמך הקשור לניהול הנכס, לרבות הסכמי שכירות.\n- לגבות תשלומים, חובות והחזרים בשמנו ועבורנו, ולבצע תשלומים בשמנו.\n\nולראיה באנו על החתום היום {{today}}.\n\n---\nחתימות הבעלים: ______________      ______________\n\nאני, ______________, עו״ד, מאשר/ת את חתימת מרשיי הנ״ל.\nתאריך: ______________      חתימה וחותמת: ______________"
       },
       "importable": false,
-      "updatedAt": "2026-12-13T20:05:02.126924Z",
+      "updatedAt": "2026-12-13T20:24:40.648563Z",
       "missingRequired": {}
     },
     {
@@ -6751,7 +6751,7 @@
         "he": "# פרוטוקול מסירת נכס\n{{company.name}} · {{company.phone}} · תאריך: {{today}}\n\n## פרטי הנכס\nכתובת: {{property.fullAddress}}\nסוג: {{property.kind}} · שטח: {{property.area}} מ״ר · חדרים: {{property.rooms}}\nבעלי הנכס: {{owner.name}}\n\n## פרטי השוכר\nשם: {{tenant.name}} · ת.ז. / ח.פ.: {{tenant.taxId}}\nטלפון: {{tenant.phone}} · דוא״ל: {{tenant.email}}\nתקופת השכירות: {{lease.start}} – {{lease.end}} · שכר דירה חודשי: {{lease.rent}}\n\n## קריאות מונים\n- חשמל: ____________\n- מים: ____________\n- גז: ____________\n\n## מצב הנכס\n[ ] קירות וצבע תקינים\n[ ] ברזים וניקוז תקינים\n[ ] חלונות ותריסים תקינים\n[ ] מכשירי חשמל תקינים\nהערות: __________________________________________\n\n## מפתחות\nמספר מפתחות שנמסרו: ______  שלטים: ______\n\n---\nחתימת השוכר: ______________      חתימת נציג החברה: ______________"
       },
       "importable": false,
-      "updatedAt": "2026-12-13T20:05:02.126924Z",
+      "updatedAt": "2026-12-13T20:24:40.648563Z",
       "missingRequired": {}
     },
     {
@@ -6764,7 +6764,7 @@
         "he": "שלום {{customer.name}},\nמצורפת דרישת תשלום מס׳ {{request.number}} עבור {{request.description}}.\nסכום לתשלום: {{request.amount}}, עד {{request.due}}.\nלהעברה: {{company.bankDetails}}.\nתודה, {{company.name}}"
       },
       "importable": false,
-      "updatedAt": "2026-12-13T20:05:02.126924Z",
+      "updatedAt": "2026-12-13T20:24:40.648563Z",
       "missingRequired": {}
     },
     {
@@ -6777,7 +6777,7 @@
         "he": "שלום {{customer.name}}, תזכורת: דרישת תשלום מס׳ {{request.number}} בסך {{request.balance}} לתשלום עד {{request.due}}. אם כבר שילמת – תודה, אפשר להתעלם מההודעה. {{company.name}}"
       },
       "importable": false,
-      "updatedAt": "2026-12-13T20:05:02.126924Z",
+      "updatedAt": "2026-12-13T20:24:40.648563Z",
       "missingRequired": {}
     },
     {
@@ -6790,7 +6790,7 @@
         "he": "שלום {{customer.name}}, דרישת תשלום מס׳ {{request.number}} ({{request.description}}) עדיין פתוחה. יתרה לתשלום: {{request.balance}}, מועד התשלום היה {{request.due}}. לשאלות: {{company.phone}}. {{company.name}}"
       },
       "importable": false,
-      "updatedAt": "2026-12-13T20:05:02.126924Z",
+      "updatedAt": "2026-12-13T20:24:40.648563Z",
       "missingRequired": {}
     }
   ],
@@ -6804,7 +6804,7 @@
       "he": "# פרוטוקול מסירת נכס\n{{company.name}} · {{company.phone}} · תאריך: {{today}}\n\n## פרטי הנכס\nכתובת: {{property.fullAddress}}\nסוג: {{property.kind}} · שטח: {{property.area}} מ״ר · חדרים: {{property.rooms}}\nבעלי הנכס: {{owner.name}}\n\n## פרטי השוכר\nשם: {{tenant.name}} · ת.ז. / ח.פ.: {{tenant.taxId}}\nטלפון: {{tenant.phone}} · דוא״ל: {{tenant.email}}\nתקופת השכירות: {{lease.start}} – {{lease.end}} · שכר דירה חודשי: {{lease.rent}}\n\n## קריאות מונים\n- חשמל: ____________\n- מים: ____________\n- גז: ____________\n\n## מצב הנכס\n[ ] קירות וצבע תקינים\n[ ] ברזים וניקוז תקינים\n[ ] חלונות ותריסים תקינים\n[ ] מכשירי חשמל תקינים\nהערות: __________________________________________\n\n## מפתחות\nמספר מפתחות שנמסרו: ______  שלטים: ______\n\n---\nחתימת השוכר: ______________      חתימת נציג החברה: ______________"
     },
     "importable": false,
-    "updatedAt": "2026-12-13T20:05:02.126924Z",
+    "updatedAt": "2026-12-13T20:24:40.648563Z",
     "missingRequired": {}
   },
   "/forms/records?context=customer": [
@@ -6858,7 +6858,9 @@
     "phone": "+97235550100",
     "email": "office@example.com",
     "address": "רחוב הדוגמה 1, תל אביב",
-    "bankDetails": "בנק 12, סניף 345, חשבון 678901"
+    "bankDetails": "בנק 12, סניף 345, חשבון 678901",
+    "vatMode": "before_vat",
+    "vatRate": 18.0
   },
   "/agreements": [
     {
@@ -7616,7 +7618,7 @@
           "decidedBy": "u1",
           "decidedAt": "2026-11-03T08:00:00Z",
           "rejectedReason": null,
-          "createdAt": "2026-12-13T20:05:02.126924Z"
+          "createdAt": "2026-12-13T20:24:40.648563Z"
         }
       ]
     },
@@ -7713,7 +7715,7 @@
           "decidedBy": "u1",
           "decidedAt": "2026-11-03T08:00:00Z",
           "rejectedReason": null,
-          "createdAt": "2026-12-13T20:05:02.126924Z"
+          "createdAt": "2026-12-13T20:24:40.648563Z"
         }
       ]
     },
@@ -7813,7 +7815,7 @@
           "decidedBy": null,
           "decidedAt": null,
           "rejectedReason": null,
-          "createdAt": "2026-12-13T20:05:02.472411Z"
+          "createdAt": "2026-12-13T20:24:41.007771Z"
         }
       ]
     },
@@ -7977,7 +7979,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -7990,7 +7992,8 @@
       "customer": null,
       "requestId": null,
       "requestNumber": null,
-      "reviewDate": null
+      "reviewDate": null,
+      "document": null
     },
     {
       "kind": "urgent_issue",
@@ -8056,7 +8059,8 @@
       "customer": null,
       "requestId": null,
       "requestNumber": null,
-      "reviewDate": null
+      "reviewDate": null,
+      "document": null
     },
     {
       "kind": "approval",
@@ -8115,7 +8119,7 @@
         "assignee": {
           "id": "u2",
           "name": "דנה לוי",
-          "email": "dana+c440fa0c@example.com",
+          "email": "dana+8929cdbb@example.com",
           "role": "property_manager",
           "active": true
         },
@@ -8150,7 +8154,8 @@
       "customer": null,
       "requestId": null,
       "requestNumber": null,
-      "reviewDate": null
+      "reviewDate": null,
+      "document": null
     },
     {
       "kind": "approval",
@@ -8209,7 +8214,7 @@
         "assignee": {
           "id": "u1",
           "name": "מנהל ראשי",
-          "email": "manager+c440fa0c@example.com",
+          "email": "manager+8929cdbb@example.com",
           "role": "managing_director",
           "active": true
         },
@@ -8222,7 +8227,8 @@
       "customer": null,
       "requestId": null,
       "requestNumber": null,
-      "reviewDate": null
+      "reviewDate": null,
+      "document": null
     },
     {
       "kind": "verify_payment",
@@ -8242,7 +8248,7 @@
         "decidedBy": null,
         "decidedAt": null,
         "rejectedReason": null,
-        "createdAt": "2026-12-13T20:05:02.472411Z"
+        "createdAt": "2026-12-13T20:24:41.007771Z"
       },
       "message": null,
       "customer": {
@@ -8261,7 +8267,8 @@
       },
       "requestId": "rq4",
       "requestNumber": 2204,
-      "reviewDate": null
+      "reviewDate": null,
+      "document": null
     },
     {
       "kind": "send_whatsapp",
@@ -8301,7 +8308,8 @@
       },
       "requestId": "rq4",
       "requestNumber": 2204,
-      "reviewDate": null
+      "reviewDate": null,
+      "document": null
     },
     {
       "kind": "lease_ending",
@@ -8363,7 +8371,8 @@
       "customer": null,
       "requestId": null,
       "requestNumber": null,
-      "reviewDate": null
+      "reviewDate": null,
+      "document": null
     },
     {
       "kind": "lease_ending",
@@ -8425,7 +8434,8 @@
       "customer": null,
       "requestId": null,
       "requestNumber": null,
-      "reviewDate": null
+      "reviewDate": null,
+      "document": null
     }
   ],
   "/dashboard": {

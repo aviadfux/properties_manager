@@ -12,7 +12,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 
-from app import clock, messaging, views
+from app import clock, invoicing, messaging, views
 from app.auth.deps import Ctx, require
 from app.core import collections as rules
 from app.db.models import (
@@ -309,8 +309,9 @@ def _decide(ctx: Ctx, payment_id: uuid.UUID) -> tuple[messaging.Collections, Any
 
 
 @router.post("/api/payments/{payment_id}/verify")
-def verify_payment(payment_id: uuid.UUID, ctx: Ctx = Depends(VERIFY)) -> PaymentRequestRow:
-    """The money is in the account. Paid in full: reminders stop, and a WhatsApp message waiting is withdrawn."""
+def verify_payment(payment_id: uuid.UUID, background: BackgroundTasks, ctx: Ctx = Depends(VERIFY)) -> PaymentRequestRow:
+    """The money is in the account. Paid in full: reminders stop, and a WhatsApp message waiting is withdrawn.
+    With Green Invoice connected (and "issue on verify" on), its document is issued after the commit."""
     coll, r, p = _decide(ctx, payment_id)
     if p.amount_minor > coll.balance(r):
         raise HTTPException(409, "more_than_balance")
@@ -318,6 +319,8 @@ def verify_payment(payment_id: uuid.UUID, ctx: Ctx = Depends(VERIFY)) -> Payment
     if coll.balance(r) <= 0:
         messaging.withdraw_ready(coll, r)
     record(ctx, "payment.verify", "payment", p.id)
+    if invoicing.is_connected(ctx.db):
+        background.add_task(invoicing.issue_quietly, ctx.organization_id, p.id, ctx.user.id)
     return _detail(ctx, r.id)
 
 

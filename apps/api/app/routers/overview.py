@@ -12,6 +12,7 @@ from app import clock, messaging, views
 from app.auth.deps import Ctx, current_ctx
 from app.core import overview
 from app.permissions import Permission, allowed
+from app.routers.invoicing import list_documents
 from app.routers.payments import message_out
 from app.schemas import DashboardOut, PaymentOut, SearchResult, TodoItem
 
@@ -64,7 +65,14 @@ def todo(ctx: Ctx = Depends(current_ctx)) -> list[TodoItem]:
         leases=_can(ctx, Permission.tenants_read),
         payments=payments,
     )
-    return [_todo_item(i, m) for i in items]
+    out = [_todo_item(i, m) for i in items]
+    if payments is not None:
+        # Green Invoice documents that failed: money was received and the customer has no document yet.
+        failed = list_documents(status="failed", payment_request_id=None, ctx=ctx)
+        out += [
+            TodoItem(kind="document_failed", priority=2, document=d, request_id=d.payment_request_id, request_number=d.request_number) for d in failed
+        ]
+    return sorted(out, key=lambda t: t.priority)  # stable: the order within a priority stays
 
 
 @router.get("/api/dashboard")
