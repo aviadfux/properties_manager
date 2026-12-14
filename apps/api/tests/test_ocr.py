@@ -99,6 +99,34 @@ def test_when_recognition_fails_it_says_so():
     assert e.value.problem == "ocr_failed"
 
 
+def test_tesseract_lines_that_end_in_latin_are_put_back_in_reading_order():
+    from app.core.pdf import tidy_recognized
+
+    # As Tesseract 5.5 gives them for a Hebrew page (its direction marks included); the page is mostly Hebrew.
+    out = "\r\n".join(
+        [
+            'noa@example.com \u200fדוא"ל:\u200e',
+            "052-000-0001 \u200fטלפון:\u200e",
+            "Sarah Cohen, ID 324567817 \u200fהשוכר:\u200e",
+            "דמי שכירות: 5,500 ₪ לחודש",
+            "אתר: \u200ewww.example.com\u200f ועוד טקסט",
+            "\u200eemail: noa@example.com",
+            "השוכר מתחייב לשמור על הנכס במצב טוב ולהחזירו בתום תקופת השכירות כפי שקיבל אותו",
+        ]
+    )
+    assert tidy_recognized(out).split("\n") == [
+        'דוא"ל: noa@example.com',
+        "טלפון: 052-000-0001",
+        "השוכר: Sarah Cohen, ID 324567817",
+        "דמי שכירות: 5,500 ₪ לחודש",
+        "אתר: www.example.com ועוד טקסט",
+        "email: noa@example.com",
+        "השוכר מתחייב לשמור על הנכס במצב טוב ולהחזירו בתום תקופת השכירות כפי שקיבל אותו",
+    ]
+    # An English page keeps its lines as they are, a Hebrew word inside included.
+    assert tidy_recognized("Name: Sarah Cohen\nTenant \u200fנועה\u200e signed") == "Name: Sarah Cohen\nTenant נועה signed"
+
+
 # ---------- Tesseract ----------
 
 
@@ -168,7 +196,7 @@ def _hebrew_font() -> Path | None:
 @pytest.mark.skipif(not ocr.status().ready or _hebrew_font() is None, reason="Tesseract with Hebrew is not installed here")
 def test_tesseract_reads_an_invented_hebrew_scan():
     font = ImageFont.truetype(str(_hebrew_font()), 44, layout_engine=ImageFont.Layout.BASIC)
-    lines = ["הסכם שכירות", "שם השוכר: נועה לוי", "דמי שכירות: 5,500 ₪ לחודש", "email: noa@example.com"]
+    lines = ["הסכם שכירות", "שם השוכר: נועה לוי", "דמי שכירות: 5,500 ₪ לחודש", 'דוא"ל: noa@example.com', "טלפון: 052-000-0001"]
     image = Image.new("L", (2480, 1200), "white")
     draw = ImageDraw.Draw(image)
     for i, line in enumerate(lines):
@@ -178,5 +206,5 @@ def test_tesseract_reads_an_invented_hebrew_scan():
     image.save(out, "PDF", resolution=300)
     text = read_document_text(out.getvalue(), "scan.pdf", ocr.recognizer()).text
     print(text, file=sys.stderr)
-    for words in ("הסכם שכירות", "נועה לוי", "5,500", "noa@example.com"):
+    for words in ("הסכם שכירות", "נועה לוי", "5,500", 'דוא"ל: noa@example.com', "טלפון: 052-000-0001"):
         assert words in text

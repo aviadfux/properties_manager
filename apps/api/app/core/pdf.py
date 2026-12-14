@@ -38,20 +38,27 @@ HEBREW = re.compile(r"[֐-׿]")
 _WORD = re.compile(r"[א-ת]{2,}")
 FINALS = "ךםןףץ"
 
-# Left-to-right pieces inside a Hebrew line: Latin words and numbers, joined by the separators that stay
-# inside them (5,000 · 01/01/2027 · 050-1234567 · name@example.com), and Latin words by spaces; a currency
-# sign or percent touching a number belongs to it. A space between a number and ₪ does not: ₪ then follows
-# the Hebrew direction.
-_LTR = re.compile(r"[₪$€%]?[A-Za-z0-9]+(?:(?:[.,:/\-+@_]|(?<=[A-Za-z]) +(?=[A-Za-z]))[A-Za-z0-9]+)*[₪$€%]?")
+# Left-to-right pieces inside a Hebrew line (the Unicode rules, simplified): a piece that starts with a Latin
+# letter runs on through spaces, punctuation and numbers to its last letter or digit ("Sarah Cohen, ID 324567817",
+# "noa@example.com"); a number keeps the separators inside it (5,000 · 01/01/2027 · 052-000-0001) and a currency
+# sign or percent touching it. Spaces between numbers, or between a number and a separate ₪, follow the Hebrew.
+_LTR = re.compile(r"[A-Za-z][A-Za-z0-9@.,:/\-+_'&() ]*[A-Za-z0-9]|[A-Za-z]|[₪$€%]?[0-9]+(?:[.,:/\-][0-9]+)*[₪$€%]?")
 _MIRROR = str.maketrans("()[]{}<>", ")(][}{><")
+
+
+def _turn(line: str) -> str:
+    """Reverses a line around its left-to-right pieces, which keep their order inside (it undoes itself)."""
+    pieces, at = [], 0
+    for m in _LTR.finditer(line):
+        pieces += [line[at : m.start()][::-1].translate(_MIRROR), m.group(0)]
+        at = m.end()
+    pieces.append(line[at:][::-1].translate(_MIRROR))
+    return "".join(reversed(pieces))
 
 
 def display_to_reading(line: str) -> str:
     """A Hebrew line stored left to right as drawn, put back in reading order."""
-    if not HEBREW.search(line):
-        return line
-    turned = line[::-1].translate(_MIRROR)
-    return _LTR.sub(lambda m: m.group(0)[::-1], turned)
+    return _turn(line) if HEBREW.search(line) else line
 
 
 def stored_in_display_order(text: str) -> bool | None:
@@ -115,6 +122,29 @@ def page_images(page) -> list[bytes]:
     return out
 
 
+LRM, RLM = "\u200e", "\u200f"
+_MARKED_RTL = re.compile(f"({RLM}[^{LRM}]*{LRM}?)")
+
+
+def tidy_recognized(text: str) -> str:
+    """Tesseract's text in reading order, without its direction marks. On a Hebrew page, a line that ends with
+    Latin or a number (דוא"ל: noa@example.com) comes out left to right — the Latin part first, the Hebrew marked
+    with RLM … LRM — so its parts are put back in reading order. Lines that start in Hebrew are already right."""
+    page_is_hebrew = len(_LETTER_HE.findall(text)) >= len(_LETTER_LATIN.findall(text))
+    out = []
+    for line in text.splitlines():
+        bare = line.strip(f"{LRM}{RLM} ")
+        if page_is_hebrew and RLM in line and HEBREW.search(line) and not HEBREW.match(bare):
+            parts = [p.strip(f"{LRM}{RLM} ") for p in _MARKED_RTL.split(line)]
+            line = " ".join(p for p in reversed(parts) if p)
+        out.append(line.replace(LRM, "").replace(RLM, "").strip())
+    return "\n".join(out)
+
+
+_LETTER_HE = re.compile(r"[\u05d0-\u05ea]")
+_LETTER_LATIN = re.compile(r"[A-Za-z]")
+
+
 def read_pdf(data: bytes, recognize: Callable[[bytes], str] | None = None) -> PdfText:
     pages = _open(data).pages[:MAX_PAGES]
     texts = [page.extract_text() or "" for page in pages]
@@ -124,7 +154,7 @@ def read_pdf(data: bytes, recognize: Callable[[bytes], str] | None = None) -> Pd
         if not _has_text(text):
             images = page_images(page)
             if images and recognize and recognized < MAX_RECOGNIZED_PAGES:
-                out.append("\n".join(line.strip() for image in images for line in recognize(image).split("\n")))
+                out.append("\n".join(tidy_recognized(recognize(image)) for image in images))
                 recognized += 1
                 continue
             if images:

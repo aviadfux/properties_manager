@@ -27,6 +27,8 @@ LINES = [
         ("052-000-0001 :ןופלט", "טלפון: 052-000-0001"),
         ('noa@example.com :ל"אוד', 'דוא"ל: noa@example.com'),
         ("Sarah Cohen :רכושה", "השוכר: Sarah Cohen"),
+        ("Sarah Cohen, ID 324567817 :רכושה", "השוכר: Sarah Cohen, ID 324567817"),
+        ('Example Ltd מ"עב (לארשי)', '(ישראל) בע"מ Example Ltd'),  # brackets turn with the Hebrew
         ("email: noa@example.com", "email: noa@example.com"),  # no Hebrew: left as it is
     ],
 )

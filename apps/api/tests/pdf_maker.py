@@ -7,16 +7,23 @@ documents as PDF do: in display order, left to right (Hebrew reversed, numbers a
 
 import re
 
-_LTR_RUN = re.compile(r"[₪$€%]?[A-Za-z0-9]+(?:(?:[.,:/\-+@_]|(?<=[A-Za-z]) +(?=[A-Za-z]))[A-Za-z0-9]+)*[₪$€%]?")
+# The same simplified Unicode rules as app/core/pdf.py: a Latin piece runs on to its last letter or digit; a
+# number keeps its inner separators and a touching currency sign.
+_LTR_RUN = re.compile(r"[A-Za-z][A-Za-z0-9@.,:/\-+_'&() ]*[A-Za-z0-9]|[A-Za-z]|[₪$€%]?[0-9]+(?:[.,:/\-][0-9]+)*[₪$€%]?")
 _MIRROR = str.maketrans("()[]{}<>", ")(][}{><")
 
 
 def visual_order(line: str) -> str:
     """The line as drawn from left to right: in a Hebrew line, Hebrew and the spaces and punctuation around it
-    run right to left (brackets mirrored), numbers and Latin words left to right."""
+    run right to left (brackets mirrored), Latin pieces and numbers left to right."""
     if not re.search(r"[\u0590-\u05ff]", line):
         return line
-    return _LTR_RUN.sub(lambda m: m.group(0)[::-1], line[::-1].translate(_MIRROR))
+    pieces, at = [], 0
+    for found in _LTR_RUN.finditer(line):
+        pieces += [line[at : found.start()][::-1].translate(_MIRROR), found.group(0)]
+        at = found.end()
+    pieces.append(line[at:][::-1].translate(_MIRROR))
+    return "".join(reversed(pieces))
 
 
 def make_pdf(pages: list[list[str]], visual: bool = False, encrypt_with: str | None = None) -> bytes:
