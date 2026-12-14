@@ -85,7 +85,7 @@ def test_reads_a_lease_sent_as_a_pdf(demo, visual):
 
 def test_the_text_of_a_pdf_for_the_screens(demo, make_person):
     r = demo.client.post("/api/contracts/text", params={"fileName": "a.pdf"}, content=make_pdf([LINES], visual=True))
-    assert r.status_code == 200 and r.json() == {"text": "\n".join(LINES)}
+    assert r.status_code == 200 and r.json() == {"text": "\n".join(LINES), "recognizedPages": 0, "unreadPages": 0}
     r = demo.client.post("/api/contracts/text", params={"fileName": "a.pdf"}, content=make_pdf([LINES], encrypt_with="secret-example"))
     assert r.status_code == 422 and r.json()["detail"] == {"code": "document_unreadable", "problem": "pdf_protected"}
     assert demo.client.post("/api/contracts/text", content=b"x" * (5 * 1024 * 1024 + 1)).status_code == 413

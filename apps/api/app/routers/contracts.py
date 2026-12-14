@@ -18,11 +18,11 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from app import audit, views
+from app import audit, ocr, views
 from app.auth.deps import Ctx, current_ctx, require
 from app.core.checks import Check, has_errors
 from app.core.contracts import detect_kind
-from app.core.documents import MAX_FILE_BYTES, DocumentError, read_document
+from app.core.documents import MAX_FILE_BYTES, DocumentError, DocumentText, read_document_text
 from app.core.imports import Imports
 from app.db.models import Lease, Organization, Tenant
 from app.permissions import Permission, allowed
@@ -46,6 +46,14 @@ async def _file(request: Request) -> bytes:
     return bytes(data)
 
 
+def _document(data: bytes, file_name: str) -> DocumentText:
+    """The file's text; scanned PDF pages are read by text recognition on this server when it is installed."""
+    try:
+        return read_document_text(data, file_name, ocr.recognizer())
+    except DocumentError as e:
+        raise HTTPException(422, {"code": "document_unreadable", "problem": e.problem}) from None
+
+
 def _camel(key: str) -> str:
     head, *rest = key.split("_")
     return head + "".join(w.capitalize() for w in rest)
@@ -60,9 +68,13 @@ def _property(p: dict[str, Any]) -> dict[str, Any]:
     return {"text": p["text"], "property": views.prop(p["property"]) if p["property"] else None, "parts": p["parts"]}
 
 
-def _read(ctx: Ctx, text: str, kind: KindParam) -> ContractReading:
+def _may_read_contracts(ctx: Ctx) -> None:
     if not any(allowed(ctx.identity.role, p) for p in NEEDS.values()):
         raise HTTPException(403, "not_allowed")
+
+
+def _read(ctx: Ctx, text: str, kind: KindParam) -> ContractReading:
+    _may_read_contracts(ctx)
     chosen = detect_kind(text) if kind == "auto" else kind
     if not allowed(ctx.identity.role, NEEDS[chosen]):
         raise HTTPException(403, "not_allowed")
@@ -104,12 +116,11 @@ def read_contract_file(
     kind: KindParam = "auto",
     ctx: Ctx = Depends(current_ctx),
 ) -> ContractReading:
-    """Reads a .docx or text file sent as the request body. Its content decides what it is, not its name."""
-    try:
-        text = read_document(data, file_name)
-    except DocumentError as e:
-        raise HTTPException(422, {"code": "document_unreadable", "problem": e.problem}) from None
-    return _read(ctx, text, kind)
+    """Reads a Word, PDF or text file sent as the request body. Its content decides what it is, not its name."""
+    _may_read_contracts(ctx)  # before any work on the file
+    document = _document(data, file_name)
+    reading = _read(ctx, document.text, kind)
+    return reading.model_copy(update={"recognized_pages": document.recognized_pages, "unread_pages": document.unread_pages})
 
 
 @router.post(
@@ -123,12 +134,9 @@ def contract_file_text(
 ) -> ContractText:
     """Only the text of a file (a PDF, which the browser cannot read), for a screen that reads the contract
     itself. The same people as reading a contract; the file and its text are not kept."""
-    if not any(allowed(ctx.identity.role, p) for p in NEEDS.values()):
-        raise HTTPException(403, "not_allowed")
-    try:
-        return ContractText(text=read_document(data, file_name))
-    except DocumentError as e:
-        raise HTTPException(422, {"code": "document_unreadable", "problem": e.problem}) from None
+    _may_read_contracts(ctx)
+    document = _document(data, file_name)
+    return ContractText(text=document.text, recognized_pages=document.recognized_pages, unread_pages=document.unread_pages)
 
 
 @router.post("/api/contracts/read-text")

@@ -873,6 +873,8 @@ class ContractTextIn(Api):
 
 class ContractText(Api):
     text: str
+    recognized_pages: int = 0  # scanned pages read by text recognition: the screens ask for extra care
+    unread_pages: int = 0  # scanned pages the server could not read
 
 
 class FoundOut(Api):
@@ -929,6 +931,8 @@ class ContractReading(Api):
     kind: Literal["agreement", "lease"]
     agreement: AgreementReading | None = None
     lease: LeaseReading | None = None
+    recognized_pages: int = 0
+    unread_pages: int = 0
 
 
 class SignIn(Api):

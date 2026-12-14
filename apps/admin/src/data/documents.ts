@@ -14,6 +14,8 @@ export type DocumentProblem =
   | "legacy_word" // .doc (Word 97–2003), or a password-protected .docx: both are OLE files
   | "pdf" // a PDF where no server reads it (the demo)
   | "pdf_protected" // a PDF that needs a password to open
+  | "scanned" // a scanned PDF, and no text recognition on the server
+  | "ocr_failed" // text recognition stopped
   | "unsupported" // anything else
   | "unreadable"; // damaged
 
@@ -69,11 +71,14 @@ export async function readDocument(bytes: Uint8Array, fileName: string): Promise
   return text.length > MAX_TEXT_CHARS ? text.slice(0, MAX_TEXT_CHARS) : text;
 }
 
+/** A file's text; for a PDF, how many scanned pages the server read by text recognition, or could not read. */
+export type FileText = { text: string; recognizedPages: number; unreadPages: number };
+
 /** Reads a File chosen in the browser; a PDF goes to `readPdf` (the server). */
-export async function readDocumentFile(file: File, readPdf?: (file: File) => Promise<string>): Promise<string> {
+export async function readDocumentFile(file: File, readPdf?: (file: File) => Promise<FileText>): Promise<FileText> {
   if (file.size > MAX_FILE_BYTES) throw new DocumentError("too_large");
   try {
-    return await readDocument(new Uint8Array(await file.arrayBuffer()), file.name);
+    return { text: await readDocument(new Uint8Array(await file.arrayBuffer()), file.name), recognizedPages: 0, unreadPages: 0 };
   } catch (e) {
     if (readPdf && e instanceof DocumentError && e.problem === "pdf") return readPdf(file);
     throw e;

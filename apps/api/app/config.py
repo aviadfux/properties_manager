@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     backup_keep: int = Field(default=30, ge=1)
     db_container: str = "pm-real-db-1"
 
+    # Text recognition for scanned PDF files (app/ocr.py): Tesseract on this computer. Empty: found on the PATH
+    # or in its usual Windows folder. Without it, scanned files get a message saying so.
+    ocr_command: str | None = None
+    ocr_languages: str = "heb+eng"
+
     @property
     def is_local(self) -> bool:
         return self.environment in ("development", "test")

@@ -32,7 +32,7 @@ import * as db from "./sample";
 import { normalizePhone, parseRegistry } from "./agreements";
 import { checkCustomer, checkTerms, hasErrors, type AgreementRecord, type Check, type CustomerFields } from "./checks";
 import { render } from "./templates";
-import { DocumentError } from "./documents";
+import { DocumentError, type FileText } from "./documents";
 import { CheckError, describeFee, fullAddress, propertyLabel, propertyLine } from "./helpers";
 
 // Pure helpers live in helpers.ts so the app (remote.ts) can use them without the sample data.
@@ -1295,7 +1295,7 @@ export function readContractText(_text: string, _kind: "auto" | "agreement" | "l
 }
 
 /** The text of a PDF file: read by the server only (the demo has none). */
-export function readPdfText(_file: File): Promise<string> {
+export function readPdfText(_file: File): Promise<FileText> {
   return Promise.reject(new DocumentError("pdf"));
 }
 

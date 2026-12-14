@@ -19,7 +19,7 @@ import type { AgreementRecord, Check } from "./checks";
 import { clean, get, patch, post, put, request, ApiDetailError } from "./http";
 import type * as Sample from "./api";
 import { CheckError } from "./helpers";
-import { DocumentError, type DocumentProblem } from "./documents";
+import { DocumentError, type DocumentProblem, type FileText } from "./documents";
 
 // Types from the sample module, helpers from helpers.ts: nothing here loads the sample data, so the
 // built app does not contain it.
@@ -161,9 +161,9 @@ export const readContractText = (text: string, kind: "auto" | "agreement" | "lea
   read(post("/contracts/read-text", { text, kind }));
 /** The file goes as the request body, without its name (names of people are kept out of URLs); a file the
  * server cannot read gives the same DocumentError as the browser's reader. */
-export async function readPdfText(file: File): Promise<string> {
+export async function readPdfText(file: File): Promise<FileText> {
   try {
-    return (await request<{ text: string }>("POST", "/contracts/text", { raw: file, contentType: "application/octet-stream" })).text;
+    return await request<FileText>("POST", "/contracts/text", { raw: file, contentType: "application/octet-stream" });
   } catch (e) {
     if (e instanceof ApiDetailError && e.code === "too_large") throw new DocumentError("too_large");
     if (e instanceof ApiDetailError && e.code === "document_unreadable") throw new DocumentError((e.detail as { problem: DocumentProblem }).problem);

@@ -21,7 +21,8 @@ import {
   type LeaseReading,
 } from "@/data/api";
 import type { Check } from "@/data/checks";
-import { DocumentError, readDocumentFile } from "@/data/documents";
+import { DocumentError, readDocumentFile, type FileText } from "@/data/documents";
+import { ScanNotice } from "@/components/ScanNotice";
 import { PROPERTY_KINDS, type Language, type PartyKind, type PropertyKind } from "@/domain/types";
 import { useI18n } from "@/i18n";
 import { primary, secondary } from "./Forms";
@@ -268,20 +269,29 @@ function Review({ reading, fileName }: { reading: LeaseReading; fileName?: strin
 export function LeaseImport() {
   const { t } = useI18n();
   const [pasted, setPasted] = useState("");
-  const [source, setSource] = useState<{ reading: LeaseReading; fileName?: string; at: number }>();
+  const [source, setSource] = useState<{ reading: LeaseReading; fileName?: string; file?: FileText; at: number }>();
   const read = useMutation({
-    mutationFn: async ({ body, fileName }: { body: string; fileName?: string }) => ({ reading: await readContractText(body, "lease"), fileName }),
-    onSuccess: ({ reading, fileName }) => setSource(reading.lease ? { reading: reading.lease, fileName, at: Date.now() } : undefined),
+    mutationFn: async ({ body, fileName, file }: { body: string; fileName?: string; file?: FileText }) => ({
+      reading: await readContractText(body, "lease"),
+      fileName,
+      file,
+    }),
+    onSuccess: ({ reading, fileName, file }) => setSource(reading.lease ? { reading: reading.lease, fileName, file, at: Date.now() } : undefined),
   });
   const [fileProblem, setFileProblem] = useState<string>();
+  const [opening, setOpening] = useState(false);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
     setFileProblem(undefined);
+    setOpening(true);
     try {
-      read.mutate({ body: await readDocumentFile(file, readPdfText), fileName: file.name });
+      const opened = await readDocumentFile(file, readPdfText);
+      read.mutate({ body: opened.text, fileName: file.name, file: opened });
     } catch (e) {
       setFileProblem(e instanceof DocumentError ? t.agreements.problems[e.problem] : t.agreements.problems.unreadable);
+    } finally {
+      setOpening(false);
     }
   }
 
@@ -313,7 +323,8 @@ export function LeaseImport() {
               </button>
             </div>
           </div>
-          {read.isPending && <p role="status" className="mt-3 text-sm text-muted">{t.agreements.reading}</p>}
+          {(opening || read.isPending) && <p role="status" className="mt-3 text-sm text-muted">{t.agreements.reading}</p>}
+          {source?.file && <ScanNotice file={source.file} />}
           {fileProblem && <p role="alert" className="mt-3 text-sm text-red-700">{fileProblem}</p>}
           <ActionError error={read.error} />
           {read.isSuccess && !read.data.reading.lease && <p role="alert" className="mt-3 text-sm text-red-700">{t.leaseImport.notALease}</p>}

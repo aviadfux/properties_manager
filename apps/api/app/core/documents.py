@@ -9,8 +9,10 @@ an XML parser, so nothing in the file can make the server fetch or expand anythi
 import io
 import re
 import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass
 
-from app.core.pdf import read_pdf_text
+from app.core.pdf import OcrFailed, read_pdf
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_TEXT_CHARS = 300_000  # a long agreement is ~30,000 characters
@@ -22,8 +24,9 @@ PDF = b"%PDF"
 
 
 class DocumentError(ValueError):
-    """`problem`: too_large, empty (also a scanned PDF), legacy_word (.doc or a password-protected .docx),
-    pdf_protected (a PDF that needs a password to open), unsupported, unreadable."""
+    """`problem`: too_large, empty, legacy_word (.doc or a password-protected .docx),
+    pdf_protected (a PDF that needs a password to open), scanned (a scanned PDF, and no text recognition on the
+    server), ocr_failed (text recognition stopped), unsupported, unreadable."""
 
     def __init__(self, problem: str):
         super().__init__(problem)
@@ -116,24 +119,47 @@ def read_docx_text(data: bytes) -> str:
     return document_xml_to_text(xml.decode("utf-8", errors="replace"))
 
 
-def _read_pdf(data: bytes) -> str:
+@dataclass(frozen=True)
+class DocumentText:
+    text: str
+    recognized_pages: int = 0  # scanned pages read by text recognition: check the values with extra care
+    unread_pages: int = 0  # scanned pages that could not be read
+
+
+def _read_pdf(data: bytes, recognize: Callable[[bytes], str] | None) -> DocumentText:
     try:
-        return read_pdf_text(data)
+        pdf = read_pdf(data, recognize)
     except PermissionError as e:
         raise DocumentError("pdf_protected") from e
+    except OcrFailed as e:
+        raise DocumentError("ocr_failed") from e
     except Exception as e:  # noqa: BLE001 — a damaged PDF can fail in many ways inside pypdf; it is never a server error
         raise DocumentError("unreadable") from e
+    if pdf.unread_pages and not _has_words(pdf.text):
+        raise DocumentError("scanned")
+    return DocumentText(pdf.text, pdf.recognized_pages, pdf.unread_pages)
+
+
+def _has_words(text: str) -> bool:
+    return bool(re.sub(r"[\s_\-–—.]", "", text))
 
 
 def read_document(data: bytes, file_name: str) -> str:
     """The text of an uploaded document, or DocumentError saying why it cannot be read."""
+    return read_document_text(data, file_name).text
+
+
+def read_document_text(data: bytes, file_name: str, recognize: Callable[[bytes], str] | None = None) -> DocumentText:
+    """As read_document, with scanned PDF pages read by `recognize` (app/ocr.py) when given."""
     if len(data) > MAX_FILE_BYTES:
         raise DocumentError("too_large")
     name = file_name.lower()
     if data.startswith(OLE):
         raise DocumentError("legacy_word")
+    pdf = None
     if data.startswith(PDF):
-        text = _read_pdf(data)
+        pdf = _read_pdf(data, recognize)
+        text = pdf.text
     elif data.startswith(ZIP):
         try:
             text = read_docx_text(data)
@@ -149,6 +175,6 @@ def read_document(data: bytes, file_name: str) -> str:
         raise DocumentError("unsupported")
 
     text = re.sub(r"\r\n?", "\n", text).removeprefix("﻿")
-    if not re.sub(r"[\s_\-–—.]", "", text):
+    if not _has_words(text):
         raise DocumentError("empty")
-    return text[:MAX_TEXT_CHARS]
+    return DocumentText(text[:MAX_TEXT_CHARS], pdf.recognized_pages if pdf else 0, pdf.unread_pages if pdf else 0)

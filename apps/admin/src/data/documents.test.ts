@@ -41,12 +41,12 @@ describe("PDF files", () => {
   it("go to the server's reader; without one, say so", async () => {
     const pdf = new File([enc("%PDF-1.7 ...")], "lease.pdf");
     const seen: string[] = [];
-    const server = async (file: File) => (seen.push(file.name), "שם: משה");
-    expect(await readDocumentFile(pdf, server)).toBe("שם: משה");
+    const server = async (file: File) => (seen.push(file.name), { text: "שם: משה", recognizedPages: 1, unreadPages: 0 });
+    expect(await readDocumentFile(pdf, server)).toEqual({ text: "שם: משה", recognizedPages: 1, unreadPages: 0 });
     expect(seen).toEqual(["lease.pdf"]);
     expect(await problem(readDocumentFile(pdf))).toBe("pdf");
     // Other files never reach the server.
-    expect(await readDocumentFile(new File([enc("שם: משה")], "a.txt"), server)).toBe("שם: משה");
+    expect(await readDocumentFile(new File([enc("שם: משה")], "a.txt"), server)).toEqual({ text: "שם: משה", recognizedPages: 0, unreadPages: 0 });
     expect(seen).toHaveLength(1);
   });
 });

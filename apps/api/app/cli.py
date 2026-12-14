@@ -12,6 +12,7 @@
     uv run python -m app.cli init-real-env            create .env.real for the real data on this computer
     uv run python -m app.cli backup                   back up the database to BACKUP_DIR
     uv run python -m app.cli restore-check [--file F] restore a backup into a scratch database and count it
+    uv run python -m app.cli ocr-check                whether text recognition for scanned PDF files is installed
 
 The real data on this computer uses .env.real: run the commands with PM_ENV_FILE=.env.real
 (docs/RUNBOOK.md).
@@ -84,6 +85,20 @@ def cmd_init_real_env(args: argparse.Namespace) -> None:
     env.write_text("\n".join(lines) + "\n", encoding="utf-8")
     env.chmod(0o600)
     print("Created .env.real with new keys and passwords. Keep a copy somewhere safe; it is not committed.")
+
+
+def cmd_ocr_check(args: argparse.Namespace) -> None:
+    from app.ocr import status
+
+    st = status()
+    if not st.command:
+        sys.exit("Tesseract was not found. Install it (docs/RUNBOOK.md), or set OCR_COMMAND to tesseract.exe.")
+    print(f"Tesseract: {st.command}")
+    print(f"Version: {st.version or 'did not start'}")
+    print(f"Languages: {', '.join(st.languages) or 'none'}")
+    if not st.ready:
+        sys.exit(f"Missing languages: {', '.join(st.missing)}. Add them to Tesseract's tessdata folder (docs/RUNBOOK.md).")
+    print("Ready: scanned PDF files will be read. Restart the API if it was running while you installed it.")
 
 
 def _backup_target():
@@ -281,6 +296,7 @@ def main() -> None:
     p.add_argument("--backup-dir", help="where backups go; outside the repository (default: ~/PropertyManagerBackups)")
     p.set_defaults(run=cmd_init_real_env)
     sub.add_parser("backup").set_defaults(run=cmd_backup)
+    sub.add_parser("ocr-check").set_defaults(run=cmd_ocr_check)
     p = sub.add_parser("restore-check")
     p.add_argument("--file", help="the backup to check (default: the newest in BACKUP_DIR)")
     p.set_defaults(run=cmd_restore_check)

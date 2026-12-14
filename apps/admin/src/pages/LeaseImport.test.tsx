@@ -25,7 +25,7 @@ const sent: LeaseImportInput[] = [];
 vi.mock("@/data/api", async (original) => ({
   ...(await original<typeof import("@/data/api")>()),
   readContractText: vi.fn(async () => ({ kind: "lease", lease: reading })),
-  readPdfText: vi.fn(async () => "the text of a PDF lease"),
+  readPdfText: vi.fn(async () => ({ text: "the text of a PDF lease", recognizedPages: 2, unreadPages: 1 })),
   checkLeaseImport: vi.fn(async () => [{ code: "landlord_not_owner", level: "warning" }]),
   importLease: vi.fn(async (input: LeaseImportInput) => {
     sent.push(input);
@@ -73,7 +73,7 @@ describe("importing a lease", () => {
     expect(sent[0].tenants[0].existingTenantId).toBeUndefined();
   });
 
-  it("reads a PDF file through the server", async () => {
+  it("reads a PDF file through the server, and says when it was a scan", async () => {
     const user = userEvent.setup();
     const { readContractText, readPdfText } = await import("@/data/api");
     renderApp("/tenants/import");
@@ -81,5 +81,8 @@ describe("importing a lease", () => {
     expect(await screen.findByDisplayValue("Noa Bar")).toBeInTheDocument();
     expect(readPdfText).toHaveBeenCalledTimes(1);
     expect(readContractText).toHaveBeenLastCalledWith("the text of a PDF lease", "lease");
+    // A scan: the person is told to check with extra care, and which pages were not read.
+    expect(screen.getByRole("note")).toHaveTextContent("2 scanned pages were read by text recognition");
+    expect(screen.getByRole("note")).toHaveTextContent("One scanned page could not be read");
   });
 });

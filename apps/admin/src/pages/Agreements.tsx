@@ -6,7 +6,8 @@ import { SensitiveValue } from "@/components/Sensitive";
 import { Badge, Card, Empty, EntityLink, Fields, Loaded, PageHeader, Table, Td, type Tone } from "@/components/ui";
 import { extractAgreement, normalizePhone, type AgreementExtract, type Found } from "@/data/agreements";
 import { compareWithRecord, hasErrors, type Check } from "@/data/checks";
-import { DocumentError, readDocumentFile, type DocumentProblem } from "@/data/documents";
+import { DocumentError, readDocumentFile, type DocumentProblem, type FileText } from "@/data/documents";
+import { ScanNotice } from "@/components/ScanNotice";
 import {
   checkAgreementImport,
   checkNewAgreement,
@@ -715,11 +716,11 @@ export function ImportAgreement() {
   const { t } = useI18n();
   const organization = useQuery({ queryKey: ["organization"], queryFn: getOrganization });
   const [pasted, setPasted] = useState("");
-  const [source, setSource] = useState<{ text: string; fileName?: string; extract: AgreementExtract; at: number }>();
+  const [source, setSource] = useState<{ text: string; fileName?: string; file?: FileText; extract: AgreementExtract; at: number }>();
   const [problem, setProblem] = useState<DocumentProblem>();
   const [reading, setReading] = useState(false);
 
-  function read(text: string, fileName?: string) {
+  function read(text: string, fileName?: string, file?: FileText) {
     if (!organization.data) return;
     if (!text.replace(/[\s_\-–—.]/g, "")) {
       setSource(undefined);
@@ -727,14 +728,15 @@ export function ImportAgreement() {
       return;
     }
     setProblem(undefined);
-    setSource({ text, fileName, extract: extractAgreement(text, organization.data), at: Date.now() });
+    setSource({ text, fileName, file, extract: extractAgreement(text, organization.data), at: Date.now() });
   }
 
   async function onFile(file: File | undefined) {
     if (!file) return;
     setReading(true);
     try {
-      read(await readDocumentFile(file, readPdfText), file.name);
+      const opened = await readDocumentFile(file, readPdfText);
+      read(opened.text, file.name, opened);
     } catch (e) {
       setSource(undefined);
       setProblem(e instanceof DocumentError ? e.problem : "unreadable");
@@ -778,6 +780,7 @@ export function ImportAgreement() {
             </p>
           )}
           {source?.fileName && <p className="mt-3 text-sm text-muted">{t.agreements.readFrom(source.fileName)}</p>}
+          {source?.file && <ScanNotice file={source.file} />}
         </Card>
         {/* A new reading starts a fresh review. */}
         {source && <ReviewImport key={source.at} extract={source.extract} text={source.text} fileName={source.fileName} />}

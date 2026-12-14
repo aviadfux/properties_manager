@@ -47,6 +47,27 @@ backup restores without them. Losing `.env.real` and keeping only backups loses 
 Email is off (`EMAIL_BACKEND=none`): reminders are prepared as WhatsApp messages you send from the
 Payments page. Demo data cannot be added to this database (`seed-demo` refuses outside development).
 
+## Scanned PDF files (text recognition)
+
+Word files and typed PDF files are read as they are. A **scanned** PDF (pictures of pages) needs text
+recognition: **Tesseract**, a free program that runs on this computer — the scans are never sent anywhere.
+It reads typed text, not handwriting; the import screens say which pages were recognized, so check those
+values against the document.
+
+1. Install Tesseract for Windows (the UB Mannheim build: github.com/UB-Mannheim/tesseract/wiki →
+   `tesseract-ocr-w64-setup-5.x.exe`). In **Choose Components** open *Additional language data* and tick
+   **Hebrew**. Keep the default folder, `C:\Program Files\Tesseract-OCR`.
+   (Already installed without Hebrew: copy `heb.traineddata` from github.com/tesseract-ocr/tessdata_best into
+   `C:\Program Files\Tesseract-OCR\tessdata`.)
+2. Check it, in `apps\api`:
+   ```powershell
+   $env:PM_ENV_FILE=".env.real"; .venv\Scripts\python.exe -m app.cli ocr-check
+   ```
+   It should end with `Ready`. Installed elsewhere: add `OCR_COMMAND=<path to tesseract.exe>` to `.env.real`.
+3. Restart the system (Ctrl+C in its window, then `start.ps1` again).
+
+Without Tesseract, a scanned file gets a message saying so, and typed pages of a mixed file are still read.
+
 ## Every day
 
 - Start: `apps\api\scripts\real\start.ps1` (the database also starts on its own with Docker Desktop).
