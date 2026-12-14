@@ -13,6 +13,7 @@
     uv run python -m app.cli backup                   back up the database to BACKUP_DIR
     uv run python -m app.cli restore-check [--file F] restore a backup into a scratch database and count it
     uv run python -m app.cli ocr-check                whether text recognition for scanned PDF files is installed
+    uv run python -m app.cli pdf-check FILE           what the reader sees in a PDF file (counts only, no text)
 
 The real data on this computer uses .env.real: run the commands with PM_ENV_FILE=.env.real
 (docs/RUNBOOK.md).
@@ -99,6 +100,22 @@ def cmd_ocr_check(args: argparse.Namespace) -> None:
     if not st.ready:
         sys.exit(f"Missing languages: {', '.join(st.missing)}. Add them to Tesseract's tessdata folder (docs/RUNBOOK.md).")
     print("Ready: scanned PDF files will be read. Restart the API if it was running while you installed it.")
+
+
+def cmd_pdf_check(args: argparse.Namespace) -> None:
+    """Prints counts and where reading fails, never the file's text, so the output can be shared for help."""
+    from app.core.documents import DocumentError, read_document_text
+    from app.core.pdf import diagnose
+    from app.ocr import recognizer
+
+    data = Path(args.file).read_bytes()
+    for line in diagnose(data):
+        print(line)
+    try:
+        read = read_document_text(data, "file.pdf", recognizer())
+        print(f"Result: read {len(read.text):,} characters; recognized pages {read.recognized_pages}, unread pages {read.unread_pages}")
+    except DocumentError as e:
+        print(f"Result: {e.problem}")
 
 
 def _backup_target():
@@ -297,6 +314,9 @@ def main() -> None:
     p.set_defaults(run=cmd_init_real_env)
     sub.add_parser("backup").set_defaults(run=cmd_backup)
     sub.add_parser("ocr-check").set_defaults(run=cmd_ocr_check)
+    p = sub.add_parser("pdf-check")
+    p.add_argument("file")
+    p.set_defaults(run=cmd_pdf_check)
     p = sub.add_parser("restore-check")
     p.add_argument("--file", help="the backup to check (default: the newest in BACKUP_DIR)")
     p.set_defaults(run=cmd_restore_check)

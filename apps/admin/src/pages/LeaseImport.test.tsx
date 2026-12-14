@@ -85,4 +85,14 @@ describe("importing a lease", () => {
     expect(screen.getByRole("note")).toHaveTextContent("2 scanned pages were read by text recognition");
     expect(screen.getByRole("note")).toHaveTextContent("One scanned page could not be read");
   });
+
+  it("does not call the file damaged when the server fails", async () => {
+    const user = userEvent.setup();
+    const { readPdfText } = await import("@/data/api");
+    vi.mocked(readPdfText).mockRejectedValueOnce(new Error("network"));
+    renderApp("/tenants/import");
+    await user.upload(await screen.findByLabelText(/Lease file/), new File(["%PDF-1.7 ..."], "lease.pdf", { type: "application/pdf" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot reach the server");
+    expect(screen.queryByText(/damaged/)).not.toBeInTheDocument();
+  });
 });

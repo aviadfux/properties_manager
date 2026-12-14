@@ -68,6 +68,10 @@ values against the document.
 
 Without Tesseract, a scanned file gets a message saying so, and typed pages of a mixed file are still read.
 
+A PDF that does not read: in `apps\api`, `.venv\Scripts\python.exe -m app.cli pdf-check <file.pdf>` prints what
+the reader sees — pages, character and image counts, the program that made it, and where reading fails —
+never any of the file's text, so its output can be shared when asking for help.
+
 ## Every day
 
 - Start: `apps\api\scripts\real\start.ps1` (the database also starts on its own with Docker Desktop).

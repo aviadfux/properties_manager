@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { Icon } from "@/components/icons";
 import { SensitiveValue } from "@/components/Sensitive";
 import { Badge, Card, Empty, EntityLink, Fields, Loaded, PageHeader, Table, Td, type Tone } from "@/components/ui";
+import { ActionError } from "@/components/form";
 import { extractAgreement, normalizePhone, type AgreementExtract, type Found } from "@/data/agreements";
 import { compareWithRecord, hasErrors, type Check } from "@/data/checks";
 import { DocumentError, readDocumentFile, type DocumentProblem, type FileText } from "@/data/documents";
@@ -719,6 +720,7 @@ export function ImportAgreement() {
   const [source, setSource] = useState<{ text: string; fileName?: string; file?: FileText; extract: AgreementExtract; at: number }>();
   const [problem, setProblem] = useState<DocumentProblem>();
   const [reading, setReading] = useState(false);
+  const [failure, setFailure] = useState<unknown>();
 
   function read(text: string, fileName?: string, file?: FileText) {
     if (!organization.data) return;
@@ -734,12 +736,18 @@ export function ImportAgreement() {
   async function onFile(file: File | undefined) {
     if (!file) return;
     setReading(true);
+    setFailure(undefined);
     try {
       const opened = await readDocumentFile(file, readPdfText);
       read(opened.text, file.name, opened);
     } catch (e) {
       setSource(undefined);
-      setProblem(e instanceof DocumentError ? e.problem : "unreadable");
+      // Only a problem with the file says so; anything else (the server, the network) shows its own message.
+      if (e instanceof DocumentError) setProblem(e.problem);
+      else {
+        setProblem(undefined);
+        setFailure(e);
+      }
     } finally {
       setReading(false);
     }
@@ -779,6 +787,7 @@ export function ImportAgreement() {
               {t.agreements.problems[problem]}
             </p>
           )}
+          <ActionError error={failure} />
           {source?.fileName && <p className="mt-3 text-sm text-muted">{t.agreements.readFrom(source.fileName)}</p>}
           {source?.file && <ScanNotice file={source.file} />}
         </Card>

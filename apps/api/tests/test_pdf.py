@@ -3,7 +3,7 @@ API. The PDF files are built here with invented text (tests/pdf_maker.py); none 
 
 import pytest
 
-from app.core.documents import DocumentError, read_document
+from app.core.documents import DocumentError, read_document, read_document_text
 from app.core.pdf import display_to_reading, stored_in_display_order
 from app.db.models import Role
 from tests.pdf_maker import make_pdf
@@ -95,3 +95,33 @@ def test_the_text_of_a_pdf_for_the_screens(demo, make_person):
     assert manager.post("/api/contracts/text", content=make_pdf([LINES])).status_code == 200  # reads leases
     accountant = make_person(demo.organization_id, Role.accountant).sign_in()
     assert accountant.post("/api/contracts/text", content=make_pdf([LINES])).status_code == 403
+
+
+def test_a_page_pypdf_cannot_read_does_not_lose_the_others(monkeypatch):
+    from pypdf import PageObject
+
+    original = PageObject.extract_text
+    calls = []
+
+    def flaky(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyError("/Widths")  # as an unusual font can
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(PageObject, "extract_text", flaky)
+    read = read_document_text(make_pdf([LINES[:1], ["עמוד שני: השוכרים"], LINES[1:2]]), "a.pdf")
+    assert read.text.split("\n") == [LINES[0], LINES[1]] and read.unread_pages == 1
+
+
+def test_the_check_command_never_prints_the_text(tmp_path, capsys):
+    from app.cli import cmd_pdf_check
+
+    file = tmp_path / "lease.pdf"
+    file.write_bytes(make_pdf([LINES, ["עמוד שני: השוכרים"]], visual=True))
+    cmd_pdf_check(type("Args", (), {"file": str(file)})())
+    printed = capsys.readouterr().out
+    assert "Pages: 2" in printed and "order display" in printed and "Result: read" in printed
+    for line in [*LINES, "עמוד שני: השוכרים"]:
+        for word in line.split():
+            assert len(word) < 3 or word not in printed

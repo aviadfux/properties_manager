@@ -280,16 +280,20 @@ export function LeaseImport() {
   });
   const [fileProblem, setFileProblem] = useState<string>();
   const [opening, setOpening] = useState(false);
+  const [failure, setFailure] = useState<unknown>();
 
   async function onFile(file: File | undefined) {
     if (!file) return;
     setFileProblem(undefined);
+    setFailure(undefined);
     setOpening(true);
     try {
       const opened = await readDocumentFile(file, readPdfText);
       read.mutate({ body: opened.text, fileName: file.name, file: opened });
     } catch (e) {
-      setFileProblem(e instanceof DocumentError ? t.agreements.problems[e.problem] : t.agreements.problems.unreadable);
+      // Only a problem with the file says so; anything else (the server, the network) shows its own message.
+      if (e instanceof DocumentError) setFileProblem(t.agreements.problems[e.problem]);
+      else setFailure(e);
     } finally {
       setOpening(false);
     }
@@ -326,7 +330,7 @@ export function LeaseImport() {
           {(opening || read.isPending) && <p role="status" className="mt-3 text-sm text-muted">{t.agreements.reading}</p>}
           {source?.file && <ScanNotice file={source.file} />}
           {fileProblem && <p role="alert" className="mt-3 text-sm text-red-700">{fileProblem}</p>}
-          <ActionError error={read.error} />
+          <ActionError error={read.error ?? failure} />
           {read.isSuccess && !read.data.reading.lease && <p role="alert" className="mt-3 text-sm text-red-700">{t.leaseImport.notALease}</p>}
         </Card>
         {source && <Review key={source.at} reading={source.reading} fileName={source.fileName} />}

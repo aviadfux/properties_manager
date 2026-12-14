@@ -17,8 +17,10 @@ Without it, scanned pages are counted, so the screens can say what was not read.
 
 import io
 import re
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import pypdf._text_extraction as _pypdf_text
 from PIL import Image
@@ -145,19 +147,39 @@ _LETTER_HE = re.compile(r"[\u05d0-\u05ea]")
 _LETTER_LATIN = re.compile(r"[A-Za-z]")
 
 
+def where(error: BaseException) -> str:
+    """Where an error was raised — file, line and function, never its message (which can quote the file)."""
+    frames = traceback.extract_tb(error.__traceback__)
+    if not frames:
+        return type(error).__name__
+    last = frames[-1]
+    return f"{type(error).__name__} in {Path(last.filename).name}:{last.lineno} ({last.name})"
+
+
+def _page_text(page) -> str | None:
+    """The page's text, or None when pypdf cannot read it (an unusual font or a damaged page)."""
+    try:
+        return page.extract_text() or ""
+    except Exception:  # noqa: BLE001 — one bad page should not lose the whole document
+        return None
+
+
 def read_pdf(data: bytes, recognize: Callable[[bytes], str] | None = None) -> PdfText:
     pages = _open(data).pages[:MAX_PAGES]
-    texts = [page.extract_text() or "" for page in pages]
+    found = [_page_text(page) for page in pages]
+    if found and all(t is None for t in found) and recognize is None:
+        raise ValueError("no page could be read")
+    texts = [t or "" for t in found]
     document = stored_in_display_order("\n".join(t for t in texts if _has_text(t)))
     out, recognized, unread = [], 0, 0
-    for page, text in zip(pages, texts, strict=True):
+    for page, text, failed in zip(pages, texts, [t is None for t in found], strict=True):
         if not _has_text(text):
             images = page_images(page)
             if images and recognize and recognized < MAX_RECOGNIZED_PAGES:
                 out.append("\n".join(tidy_recognized(recognize(image)) for image in images))
                 recognized += 1
                 continue
-            if images:
+            if images or failed:
                 unread += 1
             if not text.strip():
                 continue
@@ -170,3 +192,45 @@ def read_pdf(data: bytes, recognize: Callable[[bytes], str] | None = None) -> Pd
 
 def read_pdf_text(data: bytes) -> str:
     return read_pdf(data).text
+
+
+def diagnose(data: bytes) -> list[str]:
+    """What the reader sees in a PDF file — counts and where it fails, never any of its text, names or metadata
+    other than the program that made it. For `app.cli pdf-check`, run by the user on a file Claude must not read."""
+    out = [f"Size: {len(data):,} bytes; starts like a PDF: {data.startswith(b'%PDF')}"]
+    try:
+        reader = PdfReader(io.BytesIO(data))
+    except Exception as e:  # noqa: BLE001
+        return [*out, f"Open: failed — {where(e)}"]
+    out.append(f"Encrypted: {reader.is_encrypted}")
+    if reader.is_encrypted and not reader.decrypt(""):
+        return [*out, "Needs a password to open."]
+    try:
+        producer = str((reader.metadata or {}).get("/Producer", "") or "")[:60]
+        creator = str((reader.metadata or {}).get("/Creator", "") or "")[:60]
+    except Exception:  # noqa: BLE001
+        producer = creator = "?"
+    out.append(f"Made by: {producer or '-'} / {creator or '-'}")
+    try:
+        pages = reader.pages
+        out.append(f"Pages: {len(pages)}")
+    except Exception as e:  # noqa: BLE001
+        return [*out, f"Pages: failed — {where(e)}"]
+    for number, page in enumerate(pages[:MAX_PAGES], start=1):
+        try:
+            text = page.extract_text() or ""
+            words = _WORD.findall(text)
+            order = stored_in_display_order(text)
+            chars = len(re.sub(r"\s", "", text))
+            letters = f"Hebrew letters {len(_LETTER_HE.findall(text))}, Latin {len(_LETTER_LATIN.findall(text))}"
+            order_name = "display" if order else "reading" if order is False else "?"
+            summary = f"text {chars} chars ({letters}), Hebrew words {len(words)}, order {order_name}"
+        except Exception as e:  # noqa: BLE001
+            summary = f"text failed — {where(e)}"
+        try:
+            sizes = [f"{i.image.size[0]}x{i.image.size[1]}" for i in page.images]
+            images = f"images {len(sizes)} {' '.join(sizes[:4])}"
+        except Exception as e:  # noqa: BLE001
+            images = f"images failed — {where(e)}"
+        out.append(f"Page {number}: {summary}; {images}")
+    return out

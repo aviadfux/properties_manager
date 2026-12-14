@@ -7,12 +7,15 @@ an XML parser, so nothing in the file can make the server fetch or expand anythi
 """
 
 import io
+import logging
 import re
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from app.core.pdf import OcrFailed, read_pdf
+from app.core.pdf import OcrFailed, read_pdf, where
+
+log = logging.getLogger(__name__)
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_TEXT_CHARS = 300_000  # a long agreement is ~30,000 characters
@@ -132,8 +135,10 @@ def _read_pdf(data: bytes, recognize: Callable[[bytes], str] | None) -> Document
     except PermissionError as e:
         raise DocumentError("pdf_protected") from e
     except OcrFailed as e:
+        log.warning("PDF text recognition failed: %s", e)
         raise DocumentError("ocr_failed") from e
     except Exception as e:  # noqa: BLE001 — a damaged PDF can fail in many ways inside pypdf; it is never a server error
+        log.warning("PDF could not be read: %s", where(e))  # where it failed, never the message or the content
         raise DocumentError("unreadable") from e
     if pdf.unread_pages and not _has_words(pdf.text):
         raise DocumentError("scanned")
