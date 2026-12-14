@@ -1253,6 +1253,54 @@ export function disconnectInvoicing(): Promise<void> {
   return delay(undefined);
 }
 
+// ---------- importing a lease (read on the server) ----------
+// Leases are read only by the API (app/core/contracts.py); the sample cannot read them.
+
+export type FoundValue = { value: string | number | boolean; line: string; how: "label" | "pattern" };
+export type PersonReading = {
+  kind: FoundValue;
+  name?: FoundValue;
+  taxId?: FoundValue;
+  phone?: FoundValue;
+  email?: FoundValue;
+  address?: FoundValue;
+  billingAddress?: FoundValue;
+  matches: { id: ID; number: number; name: string; by: "taxId" | "email" | "phone" }[];
+};
+export type PropertyReading = { text: FoundValue; property?: Property; parts: Record<string, string | number> };
+export type LeaseReading = {
+  language: Language;
+  tenants: PersonReading[];
+  landlord?: PersonReading;
+  terms: Partial<Record<"startDate" | "endDate" | "monthlyRentMinor", FoundValue>>;
+  properties: PropertyReading[];
+  warnings: string[];
+};
+export type ContractReading = { kind: "agreement" | "lease"; lease?: LeaseReading };
+
+export type LeaseImportInput = {
+  tenants: { tenant: { kind: "individual" | "company"; name: string; phone: string; preferredLanguage: Language; taxId?: string; email?: string }; existingTenantId?: ID }[];
+  property: { id?: ID; new?: { kind: Property["kind"]; address: string; city: string; unit?: string; floor?: number; block?: string; parcel?: string } };
+  startDate?: string;
+  endDate?: string;
+  monthlyRentMinor?: number;
+  landlord?: { name?: string; taxId?: string; phone?: string; email?: string };
+  fileName?: string;
+};
+export type LeaseImportResult = { propertyId: ID; propertyCreated: boolean; tenantIds: ID[]; created: boolean[]; filled: string[][]; leaseIds: ID[] };
+
+export function readContractText(_text: string, _kind: "auto" | "agreement" | "lease" = "auto"): Promise<ContractReading> {
+  return Promise.reject(new Error("server_only"));
+}
+
+export function checkLeaseImport(_input: LeaseImportInput): Promise<Check[]> {
+  return Promise.reject(new Error("server_only"));
+}
+
+export function importLease(_input: LeaseImportInput): Promise<LeaseImportResult> {
+  return Promise.reject(new Error("server_only"));
+}
+
 export function updateOrganization(patch: Partial<Organization>): Promise<Organization> {
   Object.assign(db.organization, patch);
   return delay(db.organization);

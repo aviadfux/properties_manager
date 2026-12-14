@@ -11,6 +11,7 @@ import { NotFound } from "@/pages/NotFound";
 import { Payments } from "@/pages/Payments";
 import { ProfessionalDetail, Professionals } from "@/pages/Professionals";
 import { Properties, PropertyDetail } from "@/pages/Properties";
+import { LeaseImport } from "@/pages/LeaseImport";
 import { Settings } from "@/pages/Settings";
 import { TenantDetail, Tenants } from "@/pages/Tenants";
 import { Todo } from "@/pages/Todo";
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
       { path: "/properties", element: <Properties /> },
       { path: "/properties/:id", element: <PropertyDetail /> },
       { path: "/tenants", element: <Tenants /> },
+      { path: "/tenants/import", element: <LeaseImport /> },
       { path: "/tenants/:id", element: <TenantDetail /> },
       { path: "/issues", element: <Issues /> },
       { path: "/issues/:id", element: <IssueDetail /> },

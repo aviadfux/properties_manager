@@ -31,6 +31,7 @@ const PAGES = [
   "/forms/mt2",
   "/forms/new",
   "/settings",
+  "/tenants/import",
   "/payments?tab=documents",
 ];
 

@@ -1,16 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { IssueTable } from "@/components/IssueTable";
 import { Badge, Card, EntityLink, Fields, Loaded, Ltr, PageHeader, Table, Td } from "@/components/ui";
 import { getTenant, listTenants } from "@/data/api";
 import { useI18n } from "@/i18n";
+import { primary } from "./Forms";
 
 export function Tenants() {
   const { t, fmt } = useI18n();
   const query = useQuery({ queryKey: ["tenants"], queryFn: listTenants });
   return (
     <>
-      <PageHeader title={t.tenants.title} intro={t.tenants.intro} />
+      <PageHeader
+        title={t.tenants.title}
+        intro={t.tenants.intro}
+        actions={
+          <Link to="/tenants/import" className={primary}>
+            {t.leaseImport.title}
+          </Link>
+        }
+      />
       <Loaded query={query}>
         {(rows) => (
           <Table head={[t.common.number, t.common.name, t.common.phone, t.tenants.property, t.tenants.landlord, t.customers.openIssues]}>

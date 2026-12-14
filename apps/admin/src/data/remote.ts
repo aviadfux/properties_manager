@@ -156,6 +156,10 @@ export const testInvoicing = (): Row<Sample.InvoicingAccount> => read(post("/inv
 export async function disconnectInvoicing(): Promise<void> {
   await request("DELETE", "/invoicing");
 }
+export const readContractText = (text: string, kind: "auto" | "agreement" | "lease" = "auto"): Row<Sample.ContractReading> =>
+  read(post("/contracts/read-text", { text, kind }));
+export const checkLeaseImport = (input: Sample.LeaseImportInput): Row<Check[]> => read(post("/leases/import/check", input));
+export const importLease = (input: Sample.LeaseImportInput): Promise<Sample.LeaseImportResult> => checked(post("/leases/import", input));
 export const updateOrganization = (changes: Partial<Sample.Organization>): Row<Sample.Organization> => read(patch("/organization", changes));
 
 // ---------- to-do, dashboard, search ----------
