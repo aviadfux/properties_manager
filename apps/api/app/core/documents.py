@@ -1,14 +1,16 @@
 """Opening an uploaded document and getting its text, on our own server — never sent anywhere to be read.
 
 The same rules as the screens (apps/admin/src/data/documents.ts, docx.ts): the file's content decides
-what it is, not its name, so a renamed PDF or an old Word file gets a clear message instead of garbage.
+what it is, not its name, so an old Word file or a renamed image gets a clear message instead of garbage.
 A .docx is a zip archive whose text is in word/document.xml; the XML is read with fixed patterns, not
-an XML parser, so nothing in the file can make the server fetch or expand anything.
+an XML parser, so nothing in the file can make the server fetch or expand anything. PDF files: app/core/pdf.py.
 """
 
 import io
 import re
 import zipfile
+
+from app.core.pdf import read_pdf_text
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_TEXT_CHARS = 300_000  # a long agreement is ~30,000 characters
@@ -20,7 +22,8 @@ PDF = b"%PDF"
 
 
 class DocumentError(ValueError):
-    """`problem`: too_large, empty, legacy_word (.doc or a password-protected .docx), pdf, unsupported, unreadable."""
+    """`problem`: too_large, empty (also a scanned PDF), legacy_word (.doc or a password-protected .docx),
+    pdf_protected (a PDF that needs a password to open), unsupported, unreadable."""
 
     def __init__(self, problem: str):
         super().__init__(problem)
@@ -113,6 +116,15 @@ def read_docx_text(data: bytes) -> str:
     return document_xml_to_text(xml.decode("utf-8", errors="replace"))
 
 
+def _read_pdf(data: bytes) -> str:
+    try:
+        return read_pdf_text(data)
+    except PermissionError as e:
+        raise DocumentError("pdf_protected") from e
+    except Exception as e:  # noqa: BLE001 — a damaged PDF can fail in many ways inside pypdf; it is never a server error
+        raise DocumentError("unreadable") from e
+
+
 def read_document(data: bytes, file_name: str) -> str:
     """The text of an uploaded document, or DocumentError saying why it cannot be read."""
     if len(data) > MAX_FILE_BYTES:
@@ -121,8 +133,8 @@ def read_document(data: bytes, file_name: str) -> str:
     if data.startswith(OLE):
         raise DocumentError("legacy_word")
     if data.startswith(PDF):
-        raise DocumentError("pdf")
-    if data.startswith(ZIP):
+        text = _read_pdf(data)
+    elif data.startswith(ZIP):
         try:
             text = read_docx_text(data)
         except (ValueError, zipfile.BadZipFile, KeyError, EOFError, NotImplementedError, RuntimeError) as e:

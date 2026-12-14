@@ -871,6 +871,10 @@ class ContractTextIn(Api):
     kind: Literal["auto", "agreement", "lease"] = "auto"
 
 
+class ContractText(Api):
+    text: str
+
+
 class FoundOut(Api):
     """A value read from the document, with the line it came from: "label" after "Name:", "pattern" from free text (check it)."""
 

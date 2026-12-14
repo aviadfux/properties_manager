@@ -25,6 +25,7 @@ const sent: LeaseImportInput[] = [];
 vi.mock("@/data/api", async (original) => ({
   ...(await original<typeof import("@/data/api")>()),
   readContractText: vi.fn(async () => ({ kind: "lease", lease: reading })),
+  readPdfText: vi.fn(async () => "the text of a PDF lease"),
   checkLeaseImport: vi.fn(async () => [{ code: "landlord_not_owner", level: "warning" }]),
   importLease: vi.fn(async (input: LeaseImportInput) => {
     sent.push(input);
@@ -70,5 +71,15 @@ describe("importing a lease", () => {
       landlord: { name: "Dana Owner" },
     });
     expect(sent[0].tenants[0].existingTenantId).toBeUndefined();
+  });
+
+  it("reads a PDF file through the server", async () => {
+    const user = userEvent.setup();
+    const { readContractText, readPdfText } = await import("@/data/api");
+    renderApp("/tenants/import");
+    await user.upload(await screen.findByLabelText(/Lease file/), new File(["%PDF-1.7 ..."], "lease.pdf", { type: "application/pdf" }));
+    expect(await screen.findByDisplayValue("Noa Bar")).toBeInTheDocument();
+    expect(readPdfText).toHaveBeenCalledTimes(1);
+    expect(readContractText).toHaveBeenLastCalledWith("the text of a PDF lease", "lease");
   });
 });

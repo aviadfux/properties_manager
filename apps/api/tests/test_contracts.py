@@ -67,7 +67,7 @@ def _zip(entries: dict[str, bytes], method=zipfile.ZIP_DEFLATED) -> bytes:
 @pytest.mark.parametrize(
     ("data", "name", "problem"),
     [
-        (b"%PDF-1.7 ...", "a.pdf", "pdf"),
+        (b"%PDF-1.7 ...", "a.pdf", "unreadable"),  # a damaged PDF (readable ones: test_pdf.py)
         (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 100, "a.docx", "legacy_word"),  # old Word, or a password-protected .docx
         (b"\x89PNG\r\n" + bytes(range(256)) * 4, "scan.txt", "unsupported"),
         (b"anything", "a.xlsx", "unsupported"),

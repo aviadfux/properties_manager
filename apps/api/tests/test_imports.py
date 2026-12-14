@@ -43,7 +43,7 @@ def test_reads_a_word_file_sent_as_the_body(demo):
 
 def test_a_file_that_cannot_be_read_says_why(demo):
     r = demo.client.post("/api/contracts/read", params={"fileName": "scan.pdf"}, content=b"%PDF-1.7")
-    assert r.status_code == 422 and r.json()["detail"] == {"code": "document_unreadable", "problem": "pdf"}
+    assert r.status_code == 422 and r.json()["detail"] == {"code": "document_unreadable", "problem": "unreadable"}
     r = demo.client.post("/api/contracts/read", params={"fileName": "big.txt"}, content=b"x" * (5 * 1024 * 1024 + 1))
     assert r.status_code == 413
 

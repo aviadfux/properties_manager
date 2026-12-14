@@ -217,7 +217,7 @@ describe("agreements", () => {
     renderApp("/agreements/import");
     const text = document.replace("207654328", "034827139"); // the ID of an existing customer
     const file = new File([writeDocx(toBlocks(text), { rtl: true })], "agreement.docx");
-    await user.upload(await screen.findByLabelText("Agreement file (Word or text)"), file);
+    await user.upload(await screen.findByLabelText("Agreement file (Word, PDF or text)"), file);
 
     expect(await screen.findByText("This customer may already exist")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Add the agreement to יוסי כהן/ })).toBeChecked();
@@ -229,9 +229,9 @@ describe("agreements", () => {
   it("refuses files it cannot read safely", async () => {
     const user = userEvent.setup({ applyAccept: false });
     renderApp("/agreements/import");
-    const input = await screen.findByLabelText("Agreement file (Word or text)");
+    const input = await screen.findByLabelText("Agreement file (Word, PDF or text)");
     await user.upload(input, new File(["%PDF-1.7"], "agreement.pdf"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("PDF files are not supported yet.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("PDF files are read by the system's server");
     // An old Word file, even when renamed to .docx, is recognized by its content.
     await user.upload(input, new File([new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0])], "agreement.docx"));
     expect(await screen.findByRole("alert")).toHaveTextContent("save it as .docx");

@@ -1,11 +1,13 @@
 """Importing from contracts: read a management agreement or a lease, then save what a person checked.
 
-1. POST /api/contracts/read (the file as the request body) or /read-text (pasted text): the server reads
+1. POST /api/contracts/read (the file as the request body: Word, PDF or text) or /read-text (pasted text): the server reads
    the document (app/core/documents.py, contracts.py) and returns suggestions — each value with the line
    it came from — and the existing customers, tenants and properties they match. Nothing is saved, the
    document's text is not kept and the file is not stored; the audit log notes that a contract was read.
 2. Saving: an agreement through POST /api/agreements/import (owners, co-owners, new properties,
    ownership), a lease through POST /api/leases/import (tenants, the property, one lease row per tenant).
+
+POST /api/contracts/text returns only a file's text, for the screens' own reader (PDF files).
 
 Reading an agreement needs agreements.write (the Managing Director); reading or importing a lease
 needs leases.write (also property managers).
@@ -26,7 +28,7 @@ from app.db.models import Lease, Organization, Tenant
 from app.permissions import Permission, allowed
 from app.routers.agreements import create_property, save_person
 from app.routers.common import record
-from app.schemas import CheckOut, ContractReading, ContractTextIn, LeaseImportIn, LeaseImportResult
+from app.schemas import CheckOut, ContractReading, ContractText, ContractTextIn, LeaseImportIn, LeaseImportResult
 
 router = APIRouter(tags=["contracts"])
 
@@ -108,6 +110,25 @@ def read_contract_file(
     except DocumentError as e:
         raise HTTPException(422, {"code": "document_unreadable", "problem": e.problem}) from None
     return _read(ctx, text, kind)
+
+
+@router.post(
+    "/api/contracts/text",
+    openapi_extra={"requestBody": {"required": True, "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}}},
+)
+def contract_file_text(
+    data: bytes = Depends(_file),
+    file_name: str = Query("", alias="fileName", max_length=255),
+    ctx: Ctx = Depends(current_ctx),
+) -> ContractText:
+    """Only the text of a file (a PDF, which the browser cannot read), for a screen that reads the contract
+    itself. The same people as reading a contract; the file and its text are not kept."""
+    if not any(allowed(ctx.identity.role, p) for p in NEEDS.values()):
+        raise HTTPException(403, "not_allowed")
+    try:
+        return ContractText(text=read_document(data, file_name))
+    except DocumentError as e:
+        raise HTTPException(422, {"code": "document_unreadable", "problem": e.problem}) from None
 
 
 @router.post("/api/contracts/read-text")

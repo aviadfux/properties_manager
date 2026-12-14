@@ -25,6 +25,7 @@ import {
   markAgreementSigned,
   matchProperties,
   propertyLabel,
+  readPdfText,
   type AgreementRow,
   type AgreementStatus,
 } from "@/data/api";
@@ -733,7 +734,7 @@ export function ImportAgreement() {
     if (!file) return;
     setReading(true);
     try {
-      read(await readDocumentFile(file), file.name);
+      read(await readDocumentFile(file, readPdfText), file.name);
     } catch (e) {
       setSource(undefined);
       setProblem(e instanceof DocumentError ? e.problem : "unreadable");
@@ -756,7 +757,7 @@ export function ImportAgreement() {
               <input
                 id="im-file"
                 type="file"
-                accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                accept=".docx,.pdf,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/plain"
                 className="block w-full text-sm file:me-3 file:rounded-full file:border-0 file:bg-brand-700 file:px-4 file:py-2 file:font-semibold file:text-white"
                 onChange={(e) => onFile(e.target.files?.[0])}
               />

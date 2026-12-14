@@ -14,6 +14,7 @@ import {
   listProperties,
   propertyLabel,
   readContractText,
+  readPdfText,
   type FoundValue,
   type LeaseImportInput,
   type LeaseImportResult,
@@ -278,7 +279,7 @@ export function LeaseImport() {
     if (!file) return;
     setFileProblem(undefined);
     try {
-      read.mutate({ body: await readDocumentFile(file), fileName: file.name });
+      read.mutate({ body: await readDocumentFile(file, readPdfText), fileName: file.name });
     } catch (e) {
       setFileProblem(e instanceof DocumentError ? t.agreements.problems[e.problem] : t.agreements.problems.unreadable);
     }
@@ -298,7 +299,7 @@ export function LeaseImport() {
               <input
                 id="li-file"
                 type="file"
-                accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                accept=".docx,.pdf,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/plain"
                 className="block w-full text-sm file:me-3 file:rounded-full file:border-0 file:bg-brand-700 file:px-4 file:py-2 file:font-semibold file:text-white"
                 onChange={(e) => onFile(e.target.files?.[0])}
               />

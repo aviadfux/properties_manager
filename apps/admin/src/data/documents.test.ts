@@ -1,6 +1,6 @@
 // Opening uploaded files: what a file is depends on its content, and every problem has a clear answer.
 import { describe, expect, it } from "vitest";
-import { DocumentError, MAX_FILE_BYTES, MAX_TEXT_CHARS, readDocument } from "./documents";
+import { DocumentError, MAX_FILE_BYTES, MAX_TEXT_CHARS, readDocument, readDocumentFile } from "./documents";
 import { documentXmlToText, readDocxText, writeDocx, writeZip } from "./docx";
 import { toBlocks } from "./templates";
 
@@ -34,6 +34,20 @@ describe("recognizing files by their content", () => {
 
   it("cuts extremely long text instead of freezing the page", async () => {
     expect((await readDocument(enc("א".repeat(MAX_TEXT_CHARS + 10)), "a.txt")).length).toBe(MAX_TEXT_CHARS);
+  });
+});
+
+describe("PDF files", () => {
+  it("go to the server's reader; without one, say so", async () => {
+    const pdf = new File([enc("%PDF-1.7 ...")], "lease.pdf");
+    const seen: string[] = [];
+    const server = async (file: File) => (seen.push(file.name), "שם: משה");
+    expect(await readDocumentFile(pdf, server)).toBe("שם: משה");
+    expect(seen).toEqual(["lease.pdf"]);
+    expect(await problem(readDocumentFile(pdf))).toBe("pdf");
+    // Other files never reach the server.
+    expect(await readDocumentFile(new File([enc("שם: משה")], "a.txt"), server)).toBe("שם: משה");
+    expect(seen).toHaveLength(1);
   });
 });
 

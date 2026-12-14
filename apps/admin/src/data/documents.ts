@@ -1,6 +1,8 @@
 // Opening an uploaded document and getting its text, on the user's computer. The file's content
 // decides what it is, not its name: a renamed PDF or an old Word file gets a clear message instead
-// of garbage. Pure apart from the File API; used by the agreement import.
+// of garbage. Pure apart from the File API; used by the agreement and lease imports. PDF files are read
+// by our own server (POST /api/contracts/text, app/core/pdf.py): the browser has no PDF reader without a
+// large library, and Hebrew in PDF files needs putting back in reading order.
 import { readDocxText } from "./docx";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -10,7 +12,8 @@ export type DocumentProblem =
   | "too_large" // over MAX_FILE_BYTES
   | "empty" // no text: an empty file, or a scanned document (images only)
   | "legacy_word" // .doc (Word 97–2003), or a password-protected .docx: both are OLE files
-  | "pdf" // not supported yet
+  | "pdf" // a PDF where no server reads it (the demo)
+  | "pdf_protected" // a PDF that needs a password to open
   | "unsupported" // anything else
   | "unreadable"; // damaged
 
@@ -66,8 +69,13 @@ export async function readDocument(bytes: Uint8Array, fileName: string): Promise
   return text.length > MAX_TEXT_CHARS ? text.slice(0, MAX_TEXT_CHARS) : text;
 }
 
-/** Reads a File chosen in the browser. */
-export async function readDocumentFile(file: File): Promise<string> {
+/** Reads a File chosen in the browser; a PDF goes to `readPdf` (the server). */
+export async function readDocumentFile(file: File, readPdf?: (file: File) => Promise<string>): Promise<string> {
   if (file.size > MAX_FILE_BYTES) throw new DocumentError("too_large");
-  return readDocument(new Uint8Array(await file.arrayBuffer()), file.name);
+  try {
+    return await readDocument(new Uint8Array(await file.arrayBuffer()), file.name);
+  } catch (e) {
+    if (readPdf && e instanceof DocumentError && e.problem === "pdf") return readPdf(file);
+    throw e;
+  }
 }

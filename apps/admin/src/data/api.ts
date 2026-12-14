@@ -32,6 +32,7 @@ import * as db from "./sample";
 import { normalizePhone, parseRegistry } from "./agreements";
 import { checkCustomer, checkTerms, hasErrors, type AgreementRecord, type Check, type CustomerFields } from "./checks";
 import { render } from "./templates";
+import { DocumentError } from "./documents";
 import { CheckError, describeFee, fullAddress, propertyLabel, propertyLine } from "./helpers";
 
 // Pure helpers live in helpers.ts so the app (remote.ts) can use them without the sample data.
@@ -1291,6 +1292,11 @@ export type LeaseImportResult = { propertyId: ID; propertyCreated: boolean; tena
 
 export function readContractText(_text: string, _kind: "auto" | "agreement" | "lease" = "auto"): Promise<ContractReading> {
   return Promise.reject(new Error("server_only"));
+}
+
+/** The text of a PDF file: read by the server only (the demo has none). */
+export function readPdfText(_file: File): Promise<string> {
+  return Promise.reject(new DocumentError("pdf"));
 }
 
 export function checkLeaseImport(_input: LeaseImportInput): Promise<Check[]> {

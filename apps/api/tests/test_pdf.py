@@ -1,0 +1,95 @@
+"""Reading PDF files: Hebrew stored in reading order or in display order, scanned and protected files, and the
+API. The PDF files are built here with invented text (tests/pdf_maker.py); none is committed."""
+
+import pytest
+
+from app.core.documents import DocumentError, read_document
+from app.core.pdf import display_to_reading, stored_in_display_order
+from app.db.models import Role
+from tests.pdf_maker import make_pdf
+from tests.test_contracts import LEASE_LABELED
+
+LINES = [
+    "הסכם שכירות",
+    'דמי שכירות: 5,000 ₪ לחודש (כולל מע"מ)',
+    "email: noa@example.com",
+    "תקופה: 01/01/2027 עד 31/12/2027",
+]
+
+
+@pytest.mark.parametrize(
+    ("drawn", "reading"),
+    [
+        # As the line looks on the page, left to right — written by hand, not by the test's PDF maker.
+        ("תוריכש םכסה", "הסכם שכירות"),
+        ('(מ"עמ ללוכ) שדוחל ₪ 5,000 :תוריכש ימד', 'דמי שכירות: 5,000 ₪ לחודש (כולל מע"מ)'),
+        ("31/12/2027 דע 01/01/2027 :הפוקת", "תקופה: 01/01/2027 עד 31/12/2027"),
+        ("052-000-0001 :ןופלט", "טלפון: 052-000-0001"),
+        ('noa@example.com :ל"אוד', 'דוא"ל: noa@example.com'),
+        ("Sarah Cohen :רכושה", "השוכר: Sarah Cohen"),
+        ("email: noa@example.com", "email: noa@example.com"),  # no Hebrew: left as it is
+    ],
+)
+def test_a_line_drawn_left_to_right_is_put_back_in_reading_order(drawn, reading):
+    assert display_to_reading(drawn) == reading
+
+
+def test_final_letters_tell_the_order():
+    assert stored_in_display_order("הסכם שכירות בין הצדדים") is False
+    assert stored_in_display_order("םידדצה ןיב תוריכש םכסה") is True
+    assert stored_in_display_order("12345 abc") is None
+
+
+@pytest.mark.parametrize("visual", [False, True], ids=["reading order", "display order"])
+def test_a_hebrew_pdf_reads_the_same_whichever_order_it_stores(visual):
+    # Reading order also proves pypdf's own reordering is switched off (app/core/pdf.py): with it on, every
+    # Hebrew line of this file comes out backwards.
+    text = read_document(make_pdf([LINES, ["עמוד שני: השוכרים"]], visual=visual), "lease.pdf")
+    assert text.split("\n") == [*LINES, "עמוד שני: השוכרים"]
+
+
+def test_a_scanned_pdf_has_no_text():
+    with pytest.raises(DocumentError) as e:
+        read_document(make_pdf([[]]), "scan.pdf")
+    assert e.value.problem == "empty"
+
+
+def test_a_password_protected_pdf_says_so():
+    with pytest.raises(DocumentError) as e:
+        read_document(make_pdf([LINES], encrypt_with="secret-example"), "a.pdf")
+    assert e.value.problem == "pdf_protected"
+    # Protected only against copying or printing: opens without a password.
+    assert read_document(make_pdf([LINES], encrypt_with=""), "a.pdf").split("\n") == LINES
+
+
+def test_a_damaged_pdf_is_unreadable():
+    for data in (b"%PDF-1.7 ...", make_pdf([LINES])[:300]):
+        with pytest.raises(DocumentError) as e:
+            read_document(data, "a.pdf")
+        assert e.value.problem == "unreadable"
+
+
+def _lease_pdf(visual: bool) -> bytes:
+    return make_pdf([LEASE_LABELED.replace("#", "").replace("\n ", "\n").strip().split("\n")], visual=visual)
+
+
+@pytest.mark.parametrize("visual", [False, True], ids=["reading order", "display order"])
+def test_reads_a_lease_sent_as_a_pdf(demo, visual):
+    r = demo.client.post("/api/contracts/read", params={"fileName": "lease.pdf", "kind": "lease"}, content=_lease_pdf(visual))
+    assert r.status_code == 200, r.text
+    x = r.json()["lease"]
+    assert [t["name"]["value"] for t in x["tenants"]] == ["נועה לוי", "אורי לוי"]
+    assert demo.sid(x["properties"][0]["property"]["id"]) == "p9"
+    assert x["terms"]["monthlyRentMinor"]["value"] == 550000
+
+
+def test_the_text_of_a_pdf_for_the_screens(demo, make_person):
+    r = demo.client.post("/api/contracts/text", params={"fileName": "a.pdf"}, content=make_pdf([LINES], visual=True))
+    assert r.status_code == 200 and r.json() == {"text": "\n".join(LINES)}
+    r = demo.client.post("/api/contracts/text", params={"fileName": "a.pdf"}, content=make_pdf([LINES], encrypt_with="secret-example"))
+    assert r.status_code == 422 and r.json()["detail"] == {"code": "document_unreadable", "problem": "pdf_protected"}
+    assert demo.client.post("/api/contracts/text", content=b"x" * (5 * 1024 * 1024 + 1)).status_code == 413
+    manager = make_person(demo.organization_id, Role.property_manager).sign_in()
+    assert manager.post("/api/contracts/text", content=make_pdf([LINES])).status_code == 200  # reads leases
+    accountant = make_person(demo.organization_id, Role.accountant).sign_in()
+    assert accountant.post("/api/contracts/text", content=make_pdf([LINES])).status_code == 403
