@@ -1428,3 +1428,75 @@ export function search(term: string): Promise<SearchResult[]> {
   ];
   return delay(results.slice(0, 12));
 }
+
+// ---------- feedback from the people using the system ----------
+// In the demo the signed-in person is also support, so every part of the page can be tried.
+
+export type FeedbackKind = "problem" | "suggestion" | "question" | "error";
+export type FeedbackStatus = "new" | "in_progress" | "done" | "wont_do";
+export type FeedbackNote = { id: ID; body: string; authorName: string; fromSupport: boolean; at: string };
+export type FeedbackItem = {
+  id: ID;
+  number: number;
+  kind: FeedbackKind;
+  status: FeedbackStatus;
+  body: string;
+  page?: string;
+  occurrences: number;
+  reporterName: string;
+  mine: boolean;
+  createdAt: string;
+  updatedAt: string;
+  notes: FeedbackNote[];
+};
+export type FeedbackList = { canManage: boolean; items: FeedbackItem[] };
+/** What the app sends when something fails: never the data on the page (src/feedback/report.ts). */
+export type ErrorReport = { name: string; message: string; page?: string };
+
+const feedback: FeedbackItem[] = [];
+const me = () => db.users[0].name;
+
+export function listFeedback(): Promise<FeedbackList> {
+  const items = [...feedback].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.number - a.number);
+  return delay(structuredClone({ canManage: true, items }));
+}
+
+export function sendFeedback(input: { kind: Exclude<FeedbackKind, "error">; body: string; page?: string }): Promise<FeedbackItem> {
+  const at = new Date().toISOString();
+  const item: FeedbackItem = {
+    id: `fb${feedback.length + 1}`,
+    number: feedback.length + 1,
+    kind: input.kind,
+    status: "new",
+    body: input.body.trim(),
+    page: input.page,
+    occurrences: 1,
+    reporterName: me(),
+    mine: true,
+    createdAt: at,
+    updatedAt: at,
+    notes: [],
+  };
+  feedback.push(item);
+  return delay(structuredClone(item));
+}
+
+export function addFeedbackNote(id: ID, body: string): Promise<FeedbackItem> {
+  const item = find(feedback, id);
+  const at = new Date().toISOString();
+  item.notes.push({ id: `${id}-n${item.notes.length + 1}`, body: body.trim(), authorName: me(), fromSupport: true, at });
+  item.updatedAt = at;
+  return delay(structuredClone(item));
+}
+
+export function setFeedbackStatus(id: ID, status: FeedbackStatus): Promise<FeedbackItem> {
+  const item = find(feedback, id);
+  item.status = status;
+  item.updatedAt = new Date().toISOString();
+  return delay(structuredClone(item));
+}
+
+/** The demo has no server to tell: errors are only reported by the real app. */
+export function sendErrorReport(_report: ErrorReport): Promise<void> {
+  return delay(undefined);
+}

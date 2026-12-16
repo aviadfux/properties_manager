@@ -18,12 +18,13 @@ APP_ROLE = "pm_app"
 # No customer data, read at sign-in before the organization is known.
 IDENTITY_TABLES = {"users", "sessions", "login_attempts"}
 # The API may add and read, never change or delete.
-APPEND_ONLY_TABLES = {"audit_events", "issue_events"}
+APPEND_ONLY_TABLES = {"audit_events", "issue_events", "feedback_notes"}
 # Added and read; afterwards only these columns may change (the amount or text of a row never does).
 STATUS_ONLY_TABLES = {
     "payments": ("status", "decided_by", "decided_at", "rejected_reason", "updated_at"),
     "outgoing_messages": ("status", "sent_at", "attempts", "error", "updated_at"),
     "issued_documents": ("status", "attempts", "external_id", "number", "url", "error", "issued_at", "updated_at"),
+    "feedback": ("status", "occurrences", "updated_at"),  # what was written is never changed
 }
 
 CURRENT_ORG = "NULLIF(current_setting('app.organization_id', true), '')::uuid"

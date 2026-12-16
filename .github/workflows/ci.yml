@@ -79,6 +79,43 @@ jobs:
       - run: uv run pip-audit -r /tmp/requirements.txt
       - run: uv run pytest
 
+  image:
+    name: Server image — build, start, Hebrew text recognition
+    runs-on: ubuntu-latest
+    services:
+      # A throwaway database the image migrates on start; the same local-only password as the tests.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pm_owner
+          POSTGRES_PASSWORD: pm_local_dev
+          POSTGRES_DB: pm_image
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pm_owner -d pm_image"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t pm .
+      - name: Tesseract in the image reads Hebrew
+        run: docker run --rm pm tesseract --list-langs | grep -x heb
+      - name: The image starts, migrates the database and serves the app
+        run: |
+          docker run -d --name pm --network host \
+            -e MIGRATION_DATABASE_URL=postgresql+psycopg://pm_owner:pm_local_dev@127.0.0.1:5432/pm_image \
+            -e DATABASE_URL=postgresql+psycopg://pm_app:ci_only_password@127.0.0.1:5432/pm_image \
+            -e FIELD_ENCRYPTION_KEYS="$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" \
+            -e BLIND_INDEX_KEY=ci-only -e FIRST_RUN_CODE=ci-only pm
+          for i in $(seq 30); do curl -fsS http://127.0.0.1:8000/api/health && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8000/api/health | grep -q '"ok"'
+          curl -fsS http://127.0.0.1:8000/customers | grep -q 'id="root"'
+          # The running server never holds the database owner's connection string.
+          docker exec pm sh -c '! tr "\\0" "\\n" < /proc/1/environ | grep -q MIGRATION_DATABASE_URL'
+      - name: Server log
+        if: failure()
+        run: docker logs pm
+
   secrets:
     name: No passwords or keys in the code
     runs-on: ubuntu-latest

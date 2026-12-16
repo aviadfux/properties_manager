@@ -293,6 +293,15 @@ The document is for the money received, which already contains the VAT: the line
 
 Reminder job (daily, `app.cli run-reminders`; the worker runs it): for each request that is not paid, paused or cancelled, take the active rules not yet used whose date has come and is after the last message; send only the latest of them (so a missed "3 days before" is never sent after the due date, and a reminder missed during a pause is not sent late). Unique `(payment_request_id, rule_id)` and a lock per organization make the job idempotent. Email is queued and then sent; WhatsApp is prepared as `ready`. Channel: the rule's, or the customer's preferred (`phone` → WhatsApp); email without an address falls back to WhatsApp. Sending never changes the debt (spec §5). The job runs as the API's database role, organization by organization, so row-level security applies; `app_organization_ids()` gives it the ids only.
 
+### Feedback, FeedbackNote
+
+Migration 0007; `app/routers/feedback.py`, the Feedback page and the "Report a problem" button on every page.
+
+**Feedback**: `number` (per organization), `kind` (`problem` \| `suggestion` \| `question` \| `error`), `status` (`new` \| `in_progress` \| `done` \| `wont_do`), `body`, `page` (the app's address where it was sent, never a query string), `reporter_id`, `fingerprint` and `occurrences` (errors only). The API may add rows and change only `status`, `occurrences` and `updated_at`: what someone wrote is never rewritten.
+**FeedbackNote** (append-only): `feedback_id`, `author_id`, `from_support`, `body`, `at`: the conversation with support.
+
+Support is whoever's sign-in email is in `SUPPORT_EMAILS` and is a member of the organization: they see all its items and set the status. The Managing Director sees all items; everyone else sees what they sent. A reply from the sender reopens a closed item. **Errors** are sent by the app itself (`src/feedback/report.ts`) for failures of the system only (server errors, crashes; not refusals, failed checks or lost connections): the error's kind, its message redacted in the browser and cleaned again on the server (no emails, numbers, ids or Hebrew words), and the page with record ids replaced by `:id`. The same error on the same page, while open, counts up on one item; at most 100 new error items a day per organization.
+
 ### User
 An employee using the admin app.
 

@@ -52,6 +52,10 @@ npm run redact -- path/to/file.docx  # a copy without personal details, safe to 
 
 A separate database, the API serving the built app at http://localhost:8000, daily backups and reminders: step by step in [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
+## The trial server
+
+The same system on the internet for the customer to try (Render + Neon, free to start), with feedback from inside the app: step by step in [docs/HOSTING.md](docs/HOSTING.md).
+
 ## API (`apps/api`)
 
 Python (FastAPI, SQLAlchemy, Alembic) on PostgreSQL. The manager app uses it for signing in.

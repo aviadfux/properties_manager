@@ -106,6 +106,20 @@ Real data comes in by importing the company's contracts (management agreements a
 
 Not in this step: a hosted server and phone access (next), an email provider (until then email reminders fail visibly — send by WhatsApp), Excel import, the billing engine (Phase 2).
 
+### Trial server for the customer (decided 2026-12-16)
+
+Goal: the customer uses the system from any computer or phone, and sends problems and suggestions from inside it; they are fixed as ongoing work. Free to start, movable to paid plans without changes. Guide: [HOSTING.md](HOSTING.md).
+
+| # | Step | Status |
+|---|---|---|
+| 1 | **Deployable package**: one Docker image (API, manager app, Tesseract with Hebrew), Render free web service in Frankfurt + Neon free PostgreSQL in the EU, `app.cli hosted-env`, migrations at start, the visitor's address behind the proxy, a CI job that builds and starts the image | Done 2026-12-16; not yet deployed |
+| 2 | **Email through Brevo**: invitations, password reset, payment reminders | |
+| 3 | **Feedback in the app**: "Report a problem" on every page, the Feedback page (conversation, status set by support), automatic error reports without personal data | Done 2026-12-16 |
+| 4 | **Updates**: auto-deploy after CI (set in `render.yaml`), a "What's new" note in the app | Auto-deploy set |
+| 5 | **Daily job and backups**: the reminder job on a schedule (GitHub Actions), encrypted backups of the hosted database to the user's computer | |
+| 6 | **Phone pass**: layout at phone width, install to the home screen (PWA) | |
+| 7 | **Privacy documents**: the agreement with the customer (controller / processor) and the security procedures, for a privacy lawyer's review. Real data goes on the server only after them, and after step 5 | |
+
 ### Phase 1 — Operational core (≈2–3 weeks)
 Customers, properties (nested, with inherited ownership), ownerships and tenants over time, issues (lifecycle, assignment, professional, history — without quotes and approvals), professionals, property and customer history, form templates and document generation, leads pipeline with conversion, management agreements, leases (with options, guarantees), vendors, documents, tasks, global search, client and property cards, glossary-aligned naming.
 *Exit*: the 10 real properties can be entered by hand.

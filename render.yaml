@@ -1,0 +1,34 @@
+# The trial server on Render (docs/HOSTING.md): one web service built from the Dockerfile, in Frankfurt.
+# The database is Neon's (EU), not Render's: Render's free database is deleted after 30 days.
+#
+# This file is public, like the whole repository: the secret values are never written here. Render asks
+# for them when the blueprint is created (sync: false); they come from .env.hosted (app.cli hosted-env).
+services:
+  - type: web
+    name: properties-manager # the address: https://<name>.onrender.com, if the name is free
+    runtime: docker
+    plan: free # sleeps after 15 minutes without visits; the first visit after that takes about a minute
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass # a push to main goes live only after CI passes
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: EMAIL_BACKEND
+        value: none # until Brevo is connected; email reminders then fail visibly
+      - key: TRUST_FORWARDED_FOR
+        value: "true" # behind Render's proxy: the visitor's address, for the sign-in limits
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: FIELD_ENCRYPTION_KEYS
+        sync: false
+      - key: BLIND_INDEX_KEY
+        sync: false
+      - key: FIRST_RUN_CODE
+        sync: false
+      - key: SUPPORT_EMAILS
+        sync: false

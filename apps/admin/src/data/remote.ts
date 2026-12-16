@@ -215,3 +215,13 @@ export async function listTodo(): Promise<Sample.TodoItem[]> {
 
 export const getDashboard = (): Row<Sample.Dashboard> => read(get("/dashboard"));
 export const search = (term: string): Row<Sample.SearchResult[]> => (term.trim() ? read(get("/search", { q: term })) : Promise.resolve([]));
+
+// ---------- feedback ----------
+
+export const listFeedback = (): Row<Sample.FeedbackList> => read(get("/feedback"));
+export const sendFeedback = (input: Parameters<typeof Sample.sendFeedback>[0]): Row<Sample.FeedbackItem> => read(post("/feedback", input));
+export const addFeedbackNote = (id: ID, body: string): Row<Sample.FeedbackItem> => read(post(`/feedback/${id}/notes`, { body }));
+export const setFeedbackStatus = (id: ID, status: Sample.FeedbackStatus): Row<Sample.FeedbackItem> => read(patch(`/feedback/${id}`, { status }));
+export async function sendErrorReport(report: Sample.ErrorReport): Promise<void> {
+  await post("/feedback/errors", report);
+}

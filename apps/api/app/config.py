@@ -58,6 +58,19 @@ class Settings(BaseSettings):
     ocr_command: str | None = None
     ocr_languages: str = "heb+eng"
 
+    # Who answers the feedback sent from the app (app/routers/feedback.py): sign-in emails, separated by
+    # commas. They must also be members of the organization; they see all its feedback and set its status.
+    support_emails: str = ""
+
+    # Behind the host's proxy (docs/HOSTING.md) every request comes from the proxy's address; the visitor's
+    # is the first one in X-Forwarded-For. Only for the sign-in limits. Never set it without such a proxy:
+    # anyone could then choose the address they are counted under.
+    trust_forwarded_for: bool = False
+
+    @property
+    def support(self) -> frozenset[str]:
+        return frozenset(e.strip().lower() for e in self.support_emails.split(",") if e.strip())
+
     @property
     def is_local(self) -> bool:
         return self.environment in ("development", "test")

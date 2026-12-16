@@ -16,6 +16,8 @@ from app.db.models import (
     Channel,
     CustomerStatus,
     DocumentStatus,
+    FeedbackKind,
+    FeedbackStatus,
     FeeModel,
     FormContext,
     InvoicingEnvironment,
@@ -1216,3 +1218,59 @@ class SearchResult(Api):
     id: uuid.UUID
     label: str
     sub: str
+
+
+# ---------- feedback ----------
+
+PagePath = Annotated[str, Field(max_length=200, pattern=r"^/[^?#]*$")]  # the app's address, never its query
+
+
+class FeedbackIn(Api):
+    kind: Literal["problem", "suggestion", "question"]
+    body: str = Field(min_length=1, max_length=4000)
+    page: PagePath | None = None
+
+
+class FeedbackNoteIn(Api):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class FeedbackStatusIn(Api):
+    status: FeedbackStatus
+
+
+class ErrorReportIn(Api):
+    """What the app sends when something fails: the error's kind, its message (already redacted by the
+    app, cleaned again here) and the page. Never the data on the page."""
+
+    name: str = Field(min_length=1, max_length=80)
+    message: str = Field(default="", max_length=1000)
+    page: PagePath | None = None
+
+
+class FeedbackNoteOut(Api):
+    id: uuid.UUID
+    body: str
+    author_name: str
+    from_support: bool
+    at: datetime
+
+
+class FeedbackRow(Api):
+    id: uuid.UUID
+    number: int
+    kind: FeedbackKind
+    status: FeedbackStatus
+    body: str
+    page: str | None
+    occurrences: int
+    reporter_name: str
+    mine: bool
+    created_at: datetime
+    updated_at: datetime
+    notes: list[FeedbackNoteOut]
+
+
+class FeedbackList(Api):
+    can_manage: bool  # support: sees everything, sets the status
+    items: list[FeedbackRow]

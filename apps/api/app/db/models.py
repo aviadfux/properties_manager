@@ -835,3 +835,64 @@ class IssuedDocument(OrgRow, Base):
             Index("ix_issued_documents_status", "organization_id", "status"),
             CheckConstraint("(status = 'issued') = (issued_at IS NOT NULL)", name="issued_when_done"),
         )
+
+
+# ---------- feedback from the people using the system ----------
+
+
+class FeedbackKind(enum.StrEnum):
+    problem = "problem"
+    suggestion = "suggestion"
+    question = "question"
+    error = "error"  # sent by the app itself when something fails; no personal data
+
+
+class FeedbackStatus(enum.StrEnum):
+    new = "new"
+    in_progress = "in_progress"
+    done = "done"
+    wont_do = "wont_do"
+
+
+class Feedback(OrgRow, Base):
+    """A problem, suggestion or question from someone using the system, or an error the app ran into.
+
+    Read and answered by support (SUPPORT_EMAILS) inside the organization's own data, like any other row.
+    An error the app reports again while still open adds to `occurrences` instead of a new row.
+    """
+
+    __tablename__ = "feedback"
+
+    number: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[FeedbackKind] = mapped_column(enum_column(FeedbackKind))
+    status: Mapped[FeedbackStatus] = mapped_column(enum_column(FeedbackStatus), default=FeedbackStatus.new)
+    body: Mapped[str] = mapped_column(Text)
+    page: Mapped[str | None] = mapped_column(String(200))  # the app's address where it was sent, without the query
+    reporter_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    fingerprint: Mapped[str | None] = mapped_column(String(64))  # errors: the same error on the same page
+    occurrences: Mapped[int] = mapped_column(Integer, default=1)
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (
+            UniqueConstraint("organization_id", "number"),
+            Index("ix_feedback_fingerprint", "organization_id", "fingerprint"),
+            CheckConstraint("occurrences >= 1", name="occurrences_positive"),
+            CheckConstraint("(kind = 'error') = (fingerprint IS NOT NULL)", name="fingerprint_for_errors"),
+        )
+
+
+class FeedbackNote(OrgRow, Base):
+    """The conversation on a feedback item: append-only, like an issue's history."""
+
+    __tablename__ = "feedback_notes"
+
+    feedback_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    from_support: Mapped[bool] = mapped_column(Boolean)
+    body: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @classmethod
+    def __extra_args__(cls) -> tuple:
+        return (org_fk("feedback_id", "feedback"),)

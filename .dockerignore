@@ -1,0 +1,24 @@
+# What never goes into the image (Dockerfile): secrets, real documents, local data, and what the image
+# builds for itself.
+**/.env
+**/.env.*
+private/
+**/*.pdf
+**/*.docx
+**/*.doc
+**/*.xlsx
+**/*.xls
+**/*.redacted.txt
+**/var/
+**/node_modules/
+**/.venv/
+**/dist/
+**/__pycache__/
+**/*.tsbuildinfo
+.git/
+.github/
+.claude/
+.postman/
+postman/
+docs/
+apps/web/

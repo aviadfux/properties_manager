@@ -11,4 +11,5 @@ Project memory for Claude Code, kept in the repo so work can continue on any mac
 - [Security first](security-first.md) — never send personal data to AI (incl. Claude); docs/SECURITY.md + data-security skill
 - [First-run registration](first-run-registration.md) — first org + manager from the browser only while empty; setup code on servers
 - [Payments stage 4 decisions](payments-stage-4-decisions.md) — requests by hand; payments count once verified; email via sender interface, provider later
+- [Trial hosting plan](trial-hosting-plan.md) — 2026-12-16: Render free + Neon EU, Brevo, in-app feedback; privacy docs before real data
 - [Go-live local plan](go-live-local-plan.md) — 2026-12-13: real data on this PC, contract import, Green Invoice 320 on verified payment, VAT as setting

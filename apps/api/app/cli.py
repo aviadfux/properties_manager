@@ -3,6 +3,7 @@
     uv run python -m app.cli init-env                 create a local .env with fresh keys
     uv run python -m app.cli setup                    create / update the tables and the API's database role
     uv run python -m app.cli create-org "Name"        add an organization
+    uv run python -m app.cli list-orgs                the organizations' ids and names
     uv run python -m app.cli create-user ...          add a user to an organization
     uv run python -m app.cli set-password EMAIL       new password; signs the user out everywhere
     uv run python -m app.cli reset-2fa EMAIL          lost phone: 2FA is set up again at the next sign-in
@@ -10,6 +11,8 @@
     uv run python -m app.cli seed-demo --org ID       fill an empty organization with the invented demo data
     uv run python -m app.cli run-reminders [--date D] the daily job: prepare reminders, send queued emails
     uv run python -m app.cli init-real-env            create .env.real for the real data on this computer
+    uv run python -m app.cli hosted-env               create .env.hosted, the hosted server's settings
+    uv run python -m app.cli feedback-summary         feedback items per organization and status (counts only)
     uv run python -m app.cli backup                   back up the database to BACKUP_DIR
     uv run python -m app.cli restore-check [--file F] restore a backup into a scratch database and count it
     uv run python -m app.cli ocr-check                whether text recognition for scanned PDF files is installed
@@ -30,7 +33,7 @@ import uuid
 from pathlib import Path
 
 from cryptography.fernet import Fernet
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -86,6 +89,92 @@ def cmd_init_real_env(args: argparse.Namespace) -> None:
     env.write_text("\n".join(lines) + "\n", encoding="utf-8")
     env.chmod(0o600)
     print("Created .env.real with new keys and passwords. Keep a copy somewhere safe; it is not committed.")
+
+
+def _keys_from(file: Path) -> dict[str, str]:
+    """The two keys of an existing settings file: data restored from there is readable only with its keys."""
+    found = {}
+    for line in file.read_text(encoding="utf-8").splitlines():
+        name, _, value = line.partition("=")
+        if name.strip() in ("FIELD_ENCRYPTION_KEYS", "BLIND_INDEX_KEY") and value.strip():
+            found[name.strip()] = value.strip()
+    if len(found) != 2:
+        sys.exit(f"{file.name} does not have both FIELD_ENCRYPTION_KEYS and BLIND_INDEX_KEY.")
+    return found
+
+
+def hosted_settings(owner_url: str, *, keys: dict[str, str], support_email: str | None) -> list[str]:
+    """The hosted server's settings (docs/HOSTING.md), from the database owner's connection string."""
+    from sqlalchemy.exc import ArgumentError
+
+    from app.db.rls import APP_ROLE
+
+    try:
+        url = make_url(owner_url.strip())
+    except ArgumentError:
+        raise ValueError("expected a connection string like postgresql://user:password@host/database") from None
+    if url.drivername in ("postgres", "postgresql"):
+        url = url.set(drivername="postgresql+psycopg")
+    if url.drivername != "postgresql+psycopg" or not (url.host and url.username and url.password and url.database):
+        raise ValueError("expected a connection string like postgresql://user:password@host/database")
+    if url.username == APP_ROLE:
+        raise ValueError(f"this is {APP_ROLE}'s connection string: give the owner's")
+    # Neon's pooled address shares connections between sessions; the direct one is used (docs/HOSTING.md).
+    url = url.set(host=url.host.replace("-pooler.", ".", 1))
+    if "sslmode" not in url.query:
+        url = url.update_query_dict({"sslmode": "require"})
+    app_url = url.set(username=APP_ROLE, password=secrets.token_urlsafe(32))
+    lines = [
+        "ENVIRONMENT=production",
+        f"MIGRATION_DATABASE_URL={url.render_as_string(hide_password=False)}",
+        f"DATABASE_URL={app_url.render_as_string(hide_password=False)}",
+        *(f"{k}={v}" for k, v in keys.items()),
+        f"FIRST_RUN_CODE={secrets.token_hex(4)}",
+        "EMAIL_BACKEND=none",
+        "TRUST_FORWARDED_FOR=true",
+    ]
+    if support_email:
+        lines.append(f"SUPPORT_EMAILS={support_email.strip().lower()}")
+    return lines
+
+
+def cmd_hosted_env(args: argparse.Namespace) -> None:
+    """Writes .env.hosted: the settings to paste into the host's dashboard (docs/HOSTING.md). The connection
+    string is asked for without showing it, so it stays out of the terminal's history."""
+    target = API_DIR / ".env.hosted"
+    if target.exists():
+        sys.exit(".env.hosted already exists; it was not changed. Its keys decrypt the hosted data: never replace them.")
+    keys = _keys_from(Path(args.keys_from)) if args.keys_from else generate_keys()
+    owner_url = getpass.getpass("The database owner's connection string (from the Neon dashboard; not shown): ")
+    try:
+        lines = hosted_settings(owner_url, keys=keys, support_email=args.support_email)
+    except ValueError as e:
+        sys.exit(f"Not changed: {e}.")
+    header = [
+        "# The hosted server's settings (docs/HOSTING.md). Private: never commit, share or paste it into a chat.",
+        "# Copy the values into the host's environment settings and keep a copy in the password manager: without",
+        "# these keys the encrypted fields cannot be read. Commands for the hosted data use it (PM_ENV_FILE).",
+    ]
+    target.write_text("\n".join(header + lines) + "\n", encoding="utf-8")
+    target.chmod(0o600)
+    print("Created .env.hosted. Copy its values into the host and keep a copy in the password manager; it is not committed.")
+
+
+def cmd_feedback_summary(args: argparse.Namespace) -> None:
+    """How many feedback items each organization has, by status: counts only, never what they say."""
+    from app.db.models import Feedback, Organization
+
+    with _owner_session() as db:
+        rows = db.execute(
+            select(Organization.name, Feedback.kind, Feedback.status, func.count())
+            .join(Feedback, Feedback.organization_id == Organization.id)
+            .group_by(Organization.name, Feedback.kind, Feedback.status)
+            .order_by(Organization.name, Feedback.kind, Feedback.status)
+        ).all()
+    if not rows:
+        print("No feedback yet.")
+    for org, kind, status, count in rows:
+        print(f"{org}: {kind} {status}: {count}")
 
 
 def cmd_ocr_check(args: argparse.Namespace) -> None:
@@ -221,6 +310,15 @@ def cmd_create_org(args: argparse.Namespace) -> None:
         print(f"Organization created: {org.id}")
 
 
+def cmd_list_orgs(args: argparse.Namespace) -> None:
+    """The organizations' ids and names, for create-user."""
+    from app.db.models import Organization
+
+    with _owner_session() as db:
+        for org in db.scalars(select(Organization).order_by(Organization.created_at)):
+            print(f"{org.id}  {org.name}")
+
+
 def cmd_create_user(args: argparse.Namespace) -> None:
     from app.db.models import Membership, Organization, Role, User
     from app.security.passwords import hash_password
@@ -312,6 +410,12 @@ def main() -> None:
     p = sub.add_parser("init-real-env")
     p.add_argument("--backup-dir", help="where backups go; outside the repository (default: ~/PropertyManagerBackups)")
     p.set_defaults(run=cmd_init_real_env)
+    p = sub.add_parser("hosted-env")
+    p.add_argument("--keys-from", help="take the encryption keys from this settings file (to move its data there later)")
+    p.add_argument("--support-email", help="your sign-in email: you answer the feedback")
+    p.set_defaults(run=cmd_hosted_env)
+    sub.add_parser("feedback-summary").set_defaults(run=cmd_feedback_summary)
+    sub.add_parser("list-orgs").set_defaults(run=cmd_list_orgs)
     sub.add_parser("backup").set_defaults(run=cmd_backup)
     sub.add_parser("ocr-check").set_defaults(run=cmd_ocr_check)
     p = sub.add_parser("pdf-check")

@@ -2,11 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useSignedIn, useSignOut } from "@/auth/session";
-import { listTodo } from "@/data/api";
+import { listFeedback, listTodo } from "@/data/api";
 import { useI18n } from "@/i18n";
+import { FeedbackButton } from "./FeedbackButton";
 import { Icon, type IconName } from "./icons";
 import { Logo } from "./Logo";
 import { SearchBox } from "./SearchBox";
+
+// The sample data runs only in the tests and the demo (vite.config.ts); the real app never says "sample".
+const SAMPLE = import.meta.env.MODE === "sample" || import.meta.env.MODE === "test";
 
 const NAV: { to: string; key: keyof ReturnType<typeof useI18n>["t"]["nav"]; icon: IconName }[] = [
   { to: "/", key: "dashboard", icon: "home" },
@@ -20,11 +24,15 @@ const NAV: { to: string; key: keyof ReturnType<typeof useI18n>["t"]["nav"]; icon
   { to: "/agreements", key: "agreements", icon: "agreement" },
   { to: "/forms", key: "forms", icon: "file" },
   { to: "/settings", key: "settings", icon: "shield" },
+  { to: "/feedback", key: "feedback", icon: "chat" },
 ];
 
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();
   const todo = useQuery({ queryKey: ["todo"], queryFn: listTodo });
+  const feedback = useQuery({ queryKey: ["feedback"], queryFn: listFeedback });
+  // Support sees how many items wait for a first look.
+  const waiting = feedback.data?.canManage ? feedback.data.items.filter((i) => i.status === "new").length : 0;
   return (
     <ul className="space-y-1">
       {NAV.map((item) => (
@@ -43,6 +51,9 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
             <span className="flex-1">{t.nav[item.key]}</span>
             {item.key === "todo" && !!todo.data?.length && (
               <span className="rounded-full bg-accent-400 px-2 py-0.5 text-xs font-bold text-brand-900">{todo.data.length}</span>
+            )}
+            {item.key === "feedback" && waiting > 0 && (
+              <span className="rounded-full bg-accent-400 px-2 py-0.5 text-xs font-bold text-brand-900">{waiting}</span>
             )}
           </NavLink>
         </li>
@@ -121,9 +132,12 @@ export function Layout() {
             <span className="sr-only">{t.nav.menu}</span>
           </button>
           <SearchBox />
-          <span className="hidden rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 sm:inline">
-            {t.sampleData}
-          </span>
+          <FeedbackButton />
+          {SAMPLE && (
+            <span className="hidden rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 sm:inline">
+              {t.sampleData}
+            </span>
+          )}
           <button
             type="button"
             lang={locale === "he" ? "en" : "he"}

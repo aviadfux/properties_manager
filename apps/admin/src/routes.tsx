@@ -1,10 +1,12 @@
 // The app's pages by URL. Shared by main.tsx (browser router) and the tests (memory router).
 import type { RouteObject } from "react-router";
 import { AuthGate } from "@/auth/AuthGate";
+import { AppError } from "@/components/AppError";
 import { Layout } from "@/components/Layout";
 import { AgreementDetail, Agreements, ImportAgreement, NewAgreement } from "@/pages/Agreements";
 import { CustomerDetail, Customers } from "@/pages/Customers";
 import { Dashboard } from "@/pages/Dashboard";
+import { Feedback } from "@/pages/Feedback";
 import { FormEditor, Forms } from "@/pages/Forms";
 import { IssueDetail, Issues } from "@/pages/Issues";
 import { NotFound } from "@/pages/NotFound";
@@ -24,6 +26,7 @@ export const routes: RouteObject[] = [
         <Layout />
       </AuthGate>
     ),
+    errorElement: <AppError />,
     children: [
       { path: "/", element: <Dashboard /> },
       { path: "/todo", element: <Todo /> },
@@ -46,6 +49,7 @@ export const routes: RouteObject[] = [
       { path: "/forms", element: <Forms /> },
       { path: "/forms/:id", element: <FormEditor /> },
       { path: "/settings", element: <Settings /> },
+      { path: "/feedback", element: <Feedback /> },
       { path: "*", element: <NotFound /> },
     ],
   },

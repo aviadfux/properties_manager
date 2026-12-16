@@ -23,6 +23,7 @@ const paths = {
   agreement: "M14 3H6v18h6M14 3v4h4v3M9 9h4m-4 4h3m2 8 .8-2.8L20 13l2 2-5.2 5.2z",
   upload: "M12 15V4m0 0L8 8m4-4 4 4M4 15v5h16v-5",
   download: "M12 4v11m0 0-4-4m4 4 4-4M4 15v5h16v-5",
+  chat: "M4 5h16v11H9l-5 4z",
   shield: "M12 21s-8-3.5-8-10V5l8-3 8 3v6c0 6.5-8 10-8 10m-3-10 2 2 4-4",
 } as const;
 

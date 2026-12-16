@@ -9,6 +9,17 @@ from app.schemas import CodeIn, FirstRunIn, FirstRunStatus, LoginIn, Me, TotpSet
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
+def client_ip(request: Request) -> str:
+    """The visitor's address, for the sign-in limits. Behind the host's proxy it is the first address in
+    X-Forwarded-For (TRUST_FORWARDED_FOR); a visitor who forges it only escapes the per-address limit, the
+    per-email limit still holds. Without the setting, the address the connection came from."""
+    if get_settings().trust_forwarded_for:
+        first = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if first:
+            return first[:64]
+    return request.client.host if request.client else "unknown"
+
+
 def _set_cookie(response: Response, token: str) -> None:
     s = get_settings()
     response.set_cookie(
@@ -29,7 +40,7 @@ def _me(ctx: Ctx) -> Me:
 
 @router.post("/login")
 def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function")) -> Me:
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     try:
         token, user, setup_required = service.login(db, email=body.email, password=body.password, code=body.code, ip=ip)
     except service.AuthError as e:
@@ -51,7 +62,7 @@ def first_run_status(db: Session = Depends(get_db, scope="function")) -> FirstRu
 @router.post("/first-run")
 def first_run(body: FirstRunIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function")) -> Me:
     """Creates the first organization and its managing director, and signs them in; 2FA is set up next."""
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     try:
         token, user = service.first_run(
             db,
