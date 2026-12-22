@@ -326,8 +326,33 @@ _______________\t\t\t_____________
 
   it("finds the property in the recitals and matches it by block and parcel", async () => {
     const x = extractAgreement(filled, own());
-    expect(x.properties.map((p) => p.value)).toEqual(["הרצל 12 ברמת גן (גוש 6123, חלקה 45)"]);
+    expect(x.properties.map((p) => p.value)).toEqual(["הרצל 12 ברמת גן, דירה 5 (גוש 6123, חלקה 45)"]);
     expect((await api.matchProperties(x.properties.map((p) => p.value)))[0].property?.id).toBe("p1");
+  });
+
+  it("reads the property from a recital over two lines, and never takes it for the owner's address", () => {
+    const pdf = `בין
+עוגן ניהול נכסים
+(להלן: "חברת הניהול(" מצד אחד
+לבין
+דנה כץ ת.ז. 207654328
+מרח' ______________
+טל: 050-765-4321
+(להלן, ביחד ולחוד: "המזמין(" מצד שני
+הואיל והמזמין הינו בעל מלוא הזכויות של דירת מגורים מס' 34 בת 2 חדרים, קומה חמישית,
+המצויה ברחוב הדקל 5, חולון, הידועה כגוש 7001 חלקה 23 (להלן: "הנכס")
+והואיל והמזמין מעונין שחברת הניהול תנהל את הנכס עבורו`;
+    const x = extractAgreement(pdf, own());
+    expect(x.customer.name?.value).toBe("דנה כץ");
+    expect(x.customer.billingAddress).toBeUndefined();
+    expect(x.properties.map((p) => p.value)).toEqual(["הדקל 5, חולון, דירה 34 (גוש 7001, חלקה 23)"]);
+  });
+
+  it("reads a party written on the same line as בין :", () => {
+    const x = extractAgreement('בין : דנה כץ ת.ז. 207654328\nמרח\' הגפן 3, בת ים\n(שתיקרא להלן: "המזמין(")\nלבין : עוגן ניהול נכסים\n(שתיקרא להלן: "החברה(")', own());
+    expect(x.customer.name?.value).toBe("דנה כץ");
+    expect(x.customer.taxId?.value).toBe("207654328");
+    expect(x.customer.billingAddress?.value).toBe("הגפן 3, בת ים");
   });
 
   it("reads nothing personal from the blank template, and says what is missing", () => {

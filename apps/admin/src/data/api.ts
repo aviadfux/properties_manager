@@ -1294,9 +1294,9 @@ export function readContractText(_text: string, _kind: "auto" | "agreement" | "l
   return Promise.reject(new Error("server_only"));
 }
 
-/** The text of a PDF file: read by the server only (the demo has none). */
+/** The text of a PDF or old Word (.doc) file: read by the server only (the demo has none). */
 export function readPdfText(_file: File): Promise<FileText> {
-  return Promise.reject(new DocumentError("pdf"));
+  return Promise.reject(new DocumentError("needs_server"));
 }
 
 export function checkLeaseImport(_input: LeaseImportInput): Promise<Check[]> {

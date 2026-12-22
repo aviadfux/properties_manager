@@ -52,6 +52,30 @@ const TEXTS: Record<string, string> = {
     .replace("דנה כץ ת.ז. 207654328", "------ ת.ז. _________")
     .replace("הגפן 3, בת ים", "_________, בת ים")
     .replace("050-765-4321", "____________"),
+  // As a PDF of a Word agreement reads: the owner's street left blank, the recital over two lines.
+  pdf_layout: `הסכם ניהול
+שנערך ונחתם ביום 01/10/2026
+בין
+קבוצת עוגן מ.ע. 00000000
+מרחוב הדוגמה 1 תל אביב
+(להלן: "חברת הניהול(" מצד אחד
+לבין
+דנה כץ ת.ז. 207654328
+מרח' ______________
+טל: 050-765-4321
+(להלן, ביחד ולחוד: "המזמין(" מצד שני
+הואיל והמזמין הינו בעל מלוא הזכויות הבלעדי של דירת מגורים מס' 34 בת 2 חדרים, קומה חמישית,
+המצויה ברחוב הדקל 5, חולון, הידועה כגוש 7001 חלקה 23 (להלן: "הנכס")
+והואיל והמזמין מעונין שחברת הניהול תנהל את הנכס עבורו
+לפיכך הוסכם, הוצהר והותנה בין הצדדים כדלקמן:
+8.1 בתמורה מתחייב המזמין לשלם לחברת הניהול דמי ניהול חודשיים בסך השווה ל- 8.5% בצירוף מע"מ כדין או סך של 400 ₪ לחודש, לפי הגבוה
+8.2 תשלום דמי הניהול יבוצע בתחילת כל רבעון`,
+  // "בין :" with the owner on the same line, "(שתיקרא להלן: …)".
+  inline_parties: `בין : דנה כץ ת.ז. 207654328
+מרח' הגפן 3, בת ים
+(שתיקרא להלן: "המזמין(")
+לבין : עוגן ניהול נכסים
+(שתיקרא להלן: "החברה(")`,
   owner_first: 'בין\nדנה כץ, ת.ז. 207654328\n(להלן: "הבעלים") מצד אחד\nלבין\nעוגן ניהול נכסים\nטל: 03-555-0100\n(להלן: "החברה") מצד שני',
   english_free_text:
     "This agreement was made and signed on 3 March 2026 between Anchor Property Management and David Miller, ID 324567817, residing at 12 Rothschild Blvd, Tel Aviv, phone +972-50-345-6789.\nThe owner shall pay a management fee of 7% of the rent plus VAT, billed each quarter.\nThe property: an apartment at Weizmann 31 / 14, Kfar Saba, known as block 6550 parcel 12.",

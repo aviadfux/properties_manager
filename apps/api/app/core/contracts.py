@@ -38,8 +38,12 @@ BLANK_OR_SPACE = re.compile(r"^[—_\-–.\s]+$")
 #   <name>, ת.ז. <id> / <address> / טל: <phone>
 #   (להלן: "המזמין") מצד שני          ← the designation says whose block it is
 PARTY_START = re.compile(r"^(?:בין|לבין|ובין|between|and)\s*:?$", I)
-DESIGNATION = re.compile(r"\(\s*(?:להלן|hereinafter)[^\"“”״']*[\"“”״']([^\"“”״']+)[\"“”״']", I)
-ADDRESS_START = re.compile(r"^(?:מרחוב|מרח['׳]|רחוב|of|residing at|address)\s+", I)
+# "בין : משה לוי ת.ז. …": the block's first line on the same line, after a colon.
+PARTY_INLINE = re.compile(r"^((?:בין|לבין|ובין|between|and)\s*:)\s*(\S.*)$", I)
+# "(להלן: "המזמין")", also with words before "להלן": "(שתיקרא להלן: …", "(שיקראו ביחד ולחוד להלן: …".
+DESIGNATION = re.compile(r"\(\s*(?:[^\s()\"“”״']+\s+){0,3}(?:להלן|hereinafter)[^\"“”״']*[\"“”״']([^\"“”״']+)[\"“”״']", I)
+# Inside a party block the address may follow other words: "ממועד תחילת השכירות מרחוב הדקל 5, חולון".
+BLOCK_ADDRESS = re.compile(r"^(?:of|residing at|address)\s+|(?:^|\s)(?:מרחוב|מרח['׳]|רחוב)\s+", I)
 ID_WORD = re.compile(r"ת\.?\s?ז|ח\.?\s?פ|זהות|\bID\b|company (?:no|number)|registration", I)
 
 TENANT_WORDS = re.compile(r"שוכר|tenant|lessee")
@@ -110,6 +114,12 @@ def _party_blocks(raw: list[str], kind: Kind) -> dict[int, tuple[str, int]]:
     return roles
 
 
+def _split_inline_party(line: str) -> list[str]:
+    """ "בין : משה לוי ת.ז. …" → "בין :" and the block's first line, as when they are on separate lines."""
+    m = PARTY_INLINE.match(line.strip())
+    return [m.group(1), m.group(2)] if m else [line]
+
+
 def _plain_heading(line: str, kind: Kind) -> str | None:
     """A heading without "##": a short line ending with ":" that is not a label, or a short line naming a
     party or the properties ("The owner", "הנכסים המנוהלים"). The document's title is not a section."""
@@ -125,7 +135,7 @@ def scan(text: str, kind: Kind = "agreement") -> Scan:
     out = Scan()
     role = "other"
     cleaned = INVISIBLE.sub("", DIRECTION_MARKS.sub("", text)).replace(" ", " ")
-    raw = re.sub(r"\r\n?", "\n", cleaned).split("\n")
+    raw = [part for line in re.sub(r"\r\n?", "\n", cleaned).split("\n") for part in _split_inline_party(line)]
     blocks = _party_blocks(raw, kind)
     for i, raw_line in enumerate(raw):
         line = raw_line.strip()
@@ -369,8 +379,12 @@ def _block_name(line: Line) -> str | None:
 
 
 def _block_address(line: Line) -> str | None:
-    v = ADDRESS_START.sub("", line.text, count=1).strip()
-    return v if v and not BLANK_OR_SPACE.match(v) else None
+    """The address in a party block; None when the street was left blank ("מרח' ______, חולון")."""
+    m = BLOCK_ADDRESS.search(line.text)
+    v = line.text[m.end() :].strip() if m else ""
+    if not v or BLANK_OR_SPACE.match(v) or re.match(r"[_—–-]{2,}", v):
+        return None
+    return v
 
 
 def _party_kind(tax_id: Found | None, name: Found | None) -> Found:
@@ -386,8 +400,8 @@ def _party(reader: _Reader, block_role: str) -> dict[str, Found]:
     tax_id = reader.by_label("taxId", _tax_id_value) or reader.by_pattern(ID_NUMBER, lambda v: v.replace("-", ""), near=ID_WORD)
     # In a party block: the first line is the name (with the ID after it), a line starting "מרח׳ / of" the address.
     block = [line for line in lines if line.block is not None and line.role == block_role and not DESIGNATION.search(line.text)]
-    block_name = _block_line(block, lambda line: not _is_labeled(line) and not ADDRESS_START.search(line.text), _block_name)
-    block_address = _block_line(block, lambda line: bool(ADDRESS_START.search(line.text)), _block_address)
+    block_name = _block_line(block, lambda line: not _is_labeled(line) and not BLOCK_ADDRESS.search(line.text), _block_name)
+    block_address = _block_line(block, lambda line: bool(BLOCK_ADDRESS.search(line.text)), _block_address)
     name = (
         reader.by_label("name", clean_name)
         or block_name
@@ -397,14 +411,14 @@ def _party(reader: _Reader, block_role: str) -> dict[str, Found]:
     # An ID such as 034827139 also looks like a landline number; one right after "ID" is not a phone.
     phone = reader.by_label("phone", normalize_phone) or reader.by_pattern(PHONE_IL, normalize_phone, not_near=ID_WORD)
     email = reader.by_label("email", clean_email) or reader.by_pattern(EMAIL, clean_email)
-    address = (
-        reader.by_label("address")
-        or block_address
-        or reader.by_pattern(
+    address = reader.by_label("address") or block_address
+    # A party written as a block has its address there or none: an address elsewhere in the text (the
+    # property's, in the recitals) is not the party's.
+    if not address and not block:
+        address = reader.by_pattern(
             r"(?:מרחוב|מרח['׳]|ברחוב|שכתובתו|שכתובתה|residing at|of address)\s+([^\n(]+?)"
             r"(?=\s*(?:,\s*(?:טלפון|טל|נייד|phone|tel|mobile|דוא|e-?mail)|\(|$))"
         )
-    )
     found = {"kind": _party_kind(tax_id, name), "name": name, "tax_id": tax_id, "phone": phone, "email": email, "address": address}
     return {k: v for k, v in found.items() if v}
 
@@ -438,7 +452,7 @@ def _dates_from_label(terms: dict[str, Found], label: str, lab: Labeled) -> bool
 
 
 START = re.compile(rf"(?:החל מיום|מיום|commencing on|starting on|effective from|from)\s+({DATE_SOURCE})", I)
-END = re.compile(rf"(?:ועד יום|עד יום|until|through|ending on)\s+({DATE_SOURCE})", I)
+END = re.compile(rf"(?:ועד יום|עד יום|ועד ליום|עד ליום|וכלה ביום|until|through|ending on)\s+({DATE_SOURCE})", I)
 SIGNED = re.compile(rf"(?:נערך ונחתם|ונחתם|נחתם|made and signed on|signed on|made on)\s+(?:ביום|on)?\s*({DATE_SOURCE})", I)
 
 
@@ -472,19 +486,60 @@ def _properties(scanned: Scan) -> list[Found]:
     ]
     if out:
         return out
-    # No properties section (most contracts): "…דירה ברחוב הרצל 12 ברמת גן, הידוע כגוש 6123 חלקה 45".
+    # No properties section (most contracts): the recitals that describe one, each read as one sentence even
+    # when it runs over several lines ("הואיל והמזמין הינו הבעלים של דירה מס' 12 … / המצויה ברחוב הרצל 12, רמת גן").
+    out = [_found(value, recital, "pattern") for recital in _recitals(scanned) if (value := _property_in(recital))]
+    if out:
+        return out
+    # Else any line that does: "…דירה ברחוב הרצל 12 ברמת גן, הידוע כגוש 6123 חלקה 45".
     for line in scanned.lines:
-        if line.role == "company":
-            continue
-        registry = parse_registry(line.text)
-        street = re.search(r"(?:ברחוב|ברח['׳]|at)\s+([^()\n]+?)(?=\s*,?\s*(?:הידוע|והידוע|הידועה|known as|\(|;|$))", line.text, I)
-        if not registry and not (street and re.search(r"נכס|דירה|דירת|property|apartment|premises", line.text, I)):
-            continue
-        address = street.group(1).strip() if street and street.group(1).strip() and not BLANK_OR_SPACE.match(street.group(1)) else ""
-        value = address + (f"{' ' if address else ''}(גוש {registry[0]}, חלקה {registry[1]})" if registry else "")
-        if value:
+        if line.role != "company" and (value := _property_in(line.text)):
             out.append(_found(value, line.text, "pattern"))
     return out
+
+
+RECITAL_START = re.compile(r"^(?:הואיל|והואיל|whereas)\b", I)
+RECITALS_END = re.compile(r"^(?:לפיכך|אי ?לכך|now,? therefore)", I)
+STREET = re.compile(r"(?:ברחוב|ברח['׳]|at)\s+([^()\n]+?)(?=\s*,?\s*(?:הידוע|והידוע|הידועה|known as|\(|;|$))", I)
+PROPERTY_WORDS = re.compile(r"נכס|דירה|דירת|property|apartment|premises", I)
+UNIT = re.compile(
+    r"(?:דירת|דירה)(?:\s+מגורים)?\s+(?:מס['׳]?|מספר)\s*:?\s*([0-9]{1,5}[א-ת]?)(?![0-9])|\b(?:apartment|apt\.?|unit)\s+(?:no\.?|number|#)\s*([0-9]{1,5})(?![0-9])",
+    I,
+)
+
+
+def _recitals(scanned: Scan) -> list[str]:
+    """Each recital ("הואיל …", "Whereas …") as one line: its own line and the lines that continue it."""
+    out: list[str] = []
+    current: list[str] | None = None
+    for line in scanned.lines:
+        if line.role == "company" or RECITALS_END.search(line.text) or BULLET.search(line.text):
+            current = None
+            continue
+        if RECITAL_START.search(line.text):
+            current = [line.text]
+            out.append("")
+        elif current is None or len(current) >= 4 or re.search(r"[;.]\s*$", current[-1]):
+            current = None  # a recital ends with ";" or "." (or after four lines)
+            continue
+        else:
+            current.append(line.text)
+        out[-1] = " ".join(current)
+    return out
+
+
+def _property_in(text: str) -> str:
+    """The property a sentence describes: its street, apartment number and land registry numbers; "" if none."""
+    registry = parse_registry(text)
+    street = STREET.search(text)
+    if not registry and not (street and PROPERTY_WORDS.search(text)):
+        return ""
+    address = street.group(1).strip() if street and street.group(1).strip() and not BLANK_OR_SPACE.match(street.group(1)) else ""
+    unit = UNIT.search(text)
+    if address and unit and not re.search(r"/|דירה|apartment|apt", address, I):
+        number = unit.group(1) or unit.group(2)
+        address += f", דירה {number}" if re.search("[א-ת]", address) else f", apartment {number}"
+    return address + (f"{' ' if address else ''}(גוש {registry[0]}, חלקה {registry[1]})" if registry else "")
 
 
 # ---------- management agreements ----------
@@ -637,6 +692,9 @@ def extract_lease(text: str, own: dict[str, str]) -> dict[str, Any]:
         _dates_from_text(terms, line, signed=False)
     for line in lines:
         _dates_from_text(terms, line)
+    # "…וכלה ביום" at the end of a line and the date on the next one.
+    for line, following in zip(lines, lines[1:], strict=False):
+        _dates_from_text(terms, Line(f"{line.text} {following.text}", line.role), signed=False)
     for line in lines:
         # "דמי השכירות החודשיים יהיו בסך 5,500 ₪": the first amount after the word, when the line names a currency.
         rent = RENT_WORDS.search(line.text)
@@ -645,7 +703,9 @@ def extract_lease(text: str, own: dict[str, str]) -> dict[str, Any]:
             if amount is not None:
                 terms["monthly_rent_minor"] = _found(amount, line.text, "pattern")
         # "לתקופה של 12 חודשים" with a start date and no end date: the day before the same date that many months on.
-        months = re.search(r"(?:לתקופה של|תקופה של|for a (?:term|period) of)\s+([0-9]{1,3})\s+(?:חודשים|months)", line.text, I)
+        months = re.search(
+            r"(?:(?:לתקופה של|תקופה של|for a (?:term|period) of)\s+|(?:הינה|היא|תהיה)\s+ל-?\s*)([0-9]{1,3})\s+(?:חודשים|months)", line.text, I
+        )
         if months and "start_date" in terms and "end_date" not in terms:
             end = _months_later(date.fromisoformat(terms["start_date"]["value"]), int(months.group(1)))
             terms["end_date"] = _found(end.isoformat(), line.text, "pattern")
@@ -689,15 +749,21 @@ def _months_later(start: date, months: int) -> date:
     return date(year, month, day) - timedelta(days=1)
 
 
+FLOOR_WORDS = {
+    "קרקע": 0, "ראשונה": 1, "שנייה": 2, "שניה": 2, "שלישית": 3, "רביעית": 4, "חמישית": 5, "שישית": 6, "שביעית": 7,
+    "שמינית": 8, "תשיעית": 9, "עשירית": 10,
+}  # fmt: skip
+
+
 def _property_details(scanned: Scan) -> dict[str, Found | None]:
     """Floor and rooms when the contract states them ("קומה 2", "3.5 חדרים", "Rooms: 3")."""
     floor = rooms = None
     for line in scanned.lines:
         if line.role == "company":
             continue
-        f = re.search(r"(?:קומה|floor)\s*:?\s*(-?[0-9]{1,3})(?![0-9])", line.text, I)
+        f = re.search(rf"(?:קומה|floor)\s*:?\s*(?:(-?[0-9]{{1,3}})(?![0-9])|({'|'.join(FLOOR_WORDS)})(?![א-ת]))", line.text, I)
         if f and floor is None:
-            floor = _found(int(f.group(1)), line.text, "pattern")
+            floor = _found(int(f.group(1)) if f.group(1) else FLOOR_WORDS[f.group(2)], line.text, "pattern")
         r = re.search(r"([0-9]{1,2}(?:\.5)?)\s*(?:חדרים|חד['׳]|rooms?)\b|(?:חדרים|rooms)\s*:\s*([0-9]{1,2}(?:\.5)?)", line.text, I)
         if r and rooms is None:
             rooms = _found(_number(r.group(1) or r.group(2)), line.text, "pattern")

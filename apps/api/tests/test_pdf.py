@@ -4,7 +4,7 @@ API. The PDF files are built here with invented text (tests/pdf_maker.py); none 
 import pytest
 
 from app.core.documents import DocumentError, read_document, read_document_text
-from app.core.pdf import display_to_reading, stored_in_display_order
+from app.core.pdf import display_to_reading, stored_in_display_order, tidy_hebrew_punctuation
 from app.db.models import Role
 from tests.pdf_maker import make_pdf
 from tests.test_contracts import LEASE_LABELED
@@ -34,6 +34,21 @@ LINES = [
 )
 def test_a_line_drawn_left_to_right_is_put_back_in_reading_order(drawn, reading):
     assert display_to_reading(drawn) == reading
+
+
+@pytest.mark.parametrize(
+    ("stored", "typed"),
+    [
+        ("בבניין ברח' הדקל ,5 חולון", "בבניין ברח' הדקל 5, חולון"),
+        ("תקופת השכירות הינה ל12- חודשים בלבד", "תקופת השכירות הינה ל-12 חודשים בלבד"),
+        ('.30/11/2027 (להלן: "תקופת השכירות.("', '30/11/2027. (להלן: "תקופת השכירות.("'),
+        (".1 המבוא לחוזה זה", "1. המבוא לחוזה זה"),
+        ("דמי שכירות: 5,000 ₪ לחודש", "דמי שכירות: 5,000 ₪ לחודש"),  # already right
+        ("Herzl ,5 Tel Aviv", "Herzl ,5 Tel Aviv"),  # no Hebrew: left as it is
+    ],
+)
+def test_punctuation_at_the_edge_of_a_number_goes_back_to_its_side(stored, typed):
+    assert tidy_hebrew_punctuation(stored) == typed
 
 
 def test_final_letters_tell_the_order():

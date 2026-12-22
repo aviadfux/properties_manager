@@ -231,10 +231,10 @@ describe("agreements", () => {
     renderApp("/agreements/import");
     const input = await screen.findByLabelText("Agreement file (Word, PDF or text)");
     await user.upload(input, new File(["%PDF-1.7"], "agreement.pdf"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("PDF files are read by the system's server");
-    // An old Word file, even when renamed to .docx, is recognized by its content.
+    expect(await screen.findByRole("alert")).toHaveTextContent("PDF and old Word (.doc) files are read by the system's server");
+    // An old Word file, even when renamed to .docx, is recognized by its content: the server reads it too.
     await user.upload(input, new File([new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0])], "agreement.docx"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("save it as .docx");
+    expect(await screen.findByRole("alert")).toHaveTextContent("PDF and old Word (.doc) files are read by the system's server");
     await user.upload(input, new File(["   \n\n  "], "agreement.txt"));
     expect(await screen.findByRole("alert")).toHaveTextContent("No text was found in the file.");
   });

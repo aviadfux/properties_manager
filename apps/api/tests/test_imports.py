@@ -29,7 +29,7 @@ def test_reads_an_agreement_and_matches_what_is_already_in_the_system(demo):
     assert a["terms"]["feeModel"]["value"] == "percent_with_minimum" and a["terms"]["startDate"]["how"] == "pattern"
     [prop] = a["properties"]
     assert demo.sid(prop["property"]["id"]) == "p1"  # by block and parcel
-    assert prop["parts"] == {"block": "6123", "parcel": "45", "address": "הרצל 12", "city": "רמת גן"}
+    assert prop["parts"] == {"block": "6123", "parcel": "45", "unit": "5", "address": "הרצל 12", "city": "רמת גן"}
 
 
 def test_reads_a_word_file_sent_as_the_body(demo):

@@ -63,6 +63,23 @@ def display_to_reading(line: str) -> str:
     return _turn(line) if HEBREW.search(line) else line
 
 
+# Word saves a comma, dot or dash at the edge of a number in a Hebrew sentence on the number's wrong side:
+# "רחוב הדקל ,5 חולון", "ל12- חודשים", and a line ".30/11/2027" or ".1 המבוא" (the dot ended the
+# previous word or the clause number). Each is put back where it was typed.
+_COMMA_BEFORE_NUMBER = re.compile(r"(?<=\s),([0-9]+[א-ת]?)(?=\s|$)")
+_DASH_AFTER_NUMBER = re.compile(r"(?<=[א-ת])([0-9]+)-(?=\s)")
+_DOT_BEFORE_NUMBER = re.compile(r"^\.([0-9][0-9./]*)(?=\s|$)")
+
+
+def tidy_hebrew_punctuation(line: str) -> str:
+    """Moves punctuation at the edge of a number back to its side in a Hebrew line; other lines are kept."""
+    if not HEBREW.search(line):
+        return line
+    line = _COMMA_BEFORE_NUMBER.sub(r"\1,", line)
+    line = _DASH_AFTER_NUMBER.sub(r"-\1", line)
+    return _DOT_BEFORE_NUMBER.sub(r"\1.", line)
+
+
 def stored_in_display_order(text: str) -> bool | None:
     """True if the Hebrew words read backwards, False if they read correctly, None if the text cannot tell."""
     words = _WORD.findall(text)
@@ -186,7 +203,7 @@ def read_pdf(data: bytes, recognize: Callable[[bytes], str] | None = None) -> Pd
         flip = stored_in_display_order(text)
         if flip is None:
             flip = document
-        out.append("\n".join((display_to_reading(line) if flip else line).strip() for line in text.split("\n")))
+        out.append("\n".join(tidy_hebrew_punctuation((display_to_reading(line) if flip else line).strip()) for line in text.split("\n")))
     return PdfText("\n".join(out), recognized, unread)
 
 

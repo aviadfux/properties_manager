@@ -12,6 +12,7 @@ import pytest
 
 from app.core.contracts import detect_kind, extract_agreement, extract_lease, split_address
 from app.core.documents import DocumentError, decode_text, read_document, read_docx_text
+from tests.doc_maker import make_doc
 
 SCREENS = json.loads(Path(__file__).with_name("screens").joinpath("contracts.json").read_text(encoding="utf-8"))
 OWN = SCREENS["own"]
@@ -68,7 +69,10 @@ def _zip(entries: dict[str, bytes], method=zipfile.ZIP_DEFLATED) -> bytes:
     ("data", "name", "problem"),
     [
         (b"%PDF-1.7 ...", "a.pdf", "unreadable"),  # a damaged PDF (readable ones: test_pdf.py)
-        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 100, "a.docx", "legacy_word"),  # old Word, or a password-protected .docx
+        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 100, "a.doc", "unreadable"),  # an OLE header and nothing else
+        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 100, "a.xls", "unsupported"),
+        (make_doc([("הסכם ניהול", False)], encrypted=True), "a.doc", "word_protected"),
+        (b"not a word file", "a.doc", "unreadable"),
         (b"\x89PNG\r\n" + bytes(range(256)) * 4, "scan.txt", "unsupported"),
         (b"anything", "a.xlsx", "unsupported"),
         (b"PK\x03\x04 broken", "a.docx", "unreadable"),
@@ -80,6 +84,19 @@ def test_files_that_cannot_be_read_say_why(data, name, problem):
     with pytest.raises(DocumentError) as e:
         read_document(data, name)
     assert e.value.problem == problem
+
+
+def test_reads_an_old_word_file():
+    pieces = [
+        ("הסכם ניהול\r", False),
+        ('בין\r\x13 HYPERLINK "mailto:dana@example.com" \x14דנה כץ\x15 ת.ז. 207654328\r', False),
+        ("Phone: 050-765-4321\x07\x07\r", True),  # one byte a character, and a table row
+        ("שורה\x0bחדשה\x0cעמוד", False),
+    ]
+    text = read_document(make_doc(pieces), "agreement.doc")
+    assert text == "הסכם ניהול\nבין\nדנה כץ ת.ז. 207654328\nPhone: 050-765-4321\t\t\nשורה\nחדשה\nעמוד"
+    # Its content decides, not its name.
+    assert read_document(make_doc(pieces), "") == text
 
 
 def test_a_word_file_that_expands_too_much_is_refused():
@@ -186,6 +203,39 @@ def test_reads_a_lease_in_party_blocks_with_a_term_in_months():
     assert {k: v["value"] for k, v in x["terms"].items()} == {"start_date": "2026-12-01", "end_date": "2027-11-30", "monthly_rent_minor": 620000}
     assert split_address(x["properties"][0]["value"]) == {"block": "6123", "parcel": "45", "unit": "5", "address": "הרצל 12", "city": "רמת גן"}
     assert {k: v["value"] for k, v in x["property_details"].items()} == {"floor": 2, "rooms": 3.5}
+
+
+# As a PDF of a Word lease reads: "בין :" with the party on the same line, "(שתיקרא להלן: …)", the property in
+# a recital over two lines, the end date on the line after "וכלה ביום". All invented.
+LEASE_PDF = """חוזה שכירות בלתי מוגנת
+שנערך ונחתם ביום 1 לחודש דצמבר 2026
+בין : יוסי כהן ת.ז. 034827139
+מרח' ________, חולון
+(שתיקרא להלן: "המשכיר("
+לבין : Sarah Cohen ת.ז. 324567817
+ממועד תחילת השכירות מרחוב הדקל 5, חולון
+(פל): 054-111-2233
+(שיקראו ביחד ולחוד להלן: "השוכר("
+הואיל: והמשכיר הינו הבעלים הבלעדי של דירת מגורים מספר 34 בקומה חמישית בת 2 חדרים,
+בבניין ברח' הדקל 5, חולון (להלן: "המושכר,("
+והואיל: ועל המושכר לא חלים חוקי הגנת הדייר,
+לפיכך הוסכם והותנה בין הצדדים כדלקמן:
+4.1 תקופת השכירות הינה ל-12 חודשים בלבד החל מיום 01/12/2026 וכלה ביום
+30/11/2027. (להלן: "תקופת השכירות.("
+5.1 דמי השכירות הינם בסך של 4,200 ₪ (ארבעת אלפים ומאתיים ש"ח) לכל חודש שכירות."""
+
+
+def test_reads_a_lease_as_a_pdf_of_a_word_file_reads():
+    x = extract_lease(LEASE_PDF, OWN)
+    [tenant] = x["tenants"]
+    assert (tenant["name"]["value"], tenant["tax_id"]["value"], tenant["phone"]["value"]) == ("Sarah Cohen", "324567817", "+972541112233")
+    # The landlord's street is blank: no address, rather than the property's.
+    assert {k: v["value"] for k, v in x["landlord"].items()} == {"kind": "individual", "name": "יוסי כהן", "tax_id": "034827139"}
+    assert {k: v["value"] for k, v in x["terms"].items()} == {"start_date": "2026-12-01", "end_date": "2027-11-30", "monthly_rent_minor": 420000}
+    assert [p["value"] for p in x["properties"]] == ["הדקל 5, חולון, דירה 34"]
+    assert split_address(x["properties"][0]["value"]) == {"unit": "34", "address": "הדקל 5", "city": "חולון"}
+    assert {k: v["value"] for k, v in x["property_details"].items()} == {"floor": 5, "rooms": 2}
+    assert x["warnings"] == []
 
 
 def test_a_lease_says_what_is_missing():

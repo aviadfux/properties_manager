@@ -1,8 +1,9 @@
 // Opening an uploaded document and getting its text, on the user's computer. The file's content
-// decides what it is, not its name: a renamed PDF or an old Word file gets a clear message instead
-// of garbage. Pure apart from the File API; used by the agreement and lease imports. PDF files are read
-// by our own server (POST /api/contracts/text, app/core/pdf.py): the browser has no PDF reader without a
-// large library, and Hebrew in PDF files needs putting back in reading order.
+// decides what it is, not its name: a renamed PDF or image gets a clear message instead of garbage.
+// Pure apart from the File API; used by the agreement and lease imports. PDF files and old Word files
+// (.doc) are read by our own server (POST /api/contracts/text, app/core/pdf.py and word97.py): the
+// browser has no reader for either without a large library, and Hebrew in PDF files needs putting back
+// in reading order.
 import { readDocxText } from "./docx";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -11,8 +12,8 @@ export const MAX_TEXT_CHARS = 300_000; // a long agreement is ~30,000 characters
 export type DocumentProblem =
   | "too_large" // over MAX_FILE_BYTES
   | "empty" // no text: an empty file, or a scanned document (images only)
-  | "legacy_word" // .doc (Word 97–2003), or a password-protected .docx: both are OLE files
-  | "pdf" // a PDF where no server reads it (the demo)
+  | "word_protected" // a password-protected Word file (said by the server, which reads .doc files)
+  | "needs_server" // a PDF or an old Word file (.doc), where no server reads it (the demo)
   | "pdf_protected" // a PDF that needs a password to open
   | "scanned" // a scanned PDF, and no text recognition on the server
   | "ocr_failed" // text recognition stopped
@@ -51,8 +52,8 @@ export async function readDocument(bytes: Uint8Array, fileName: string): Promise
   if (bytes.length > MAX_FILE_BYTES) throw new DocumentError("too_large");
   const name = fileName.toLowerCase();
   let text: string;
-  if (startsWith(bytes, OLE)) throw new DocumentError("legacy_word");
-  if (startsWith(bytes, PDF)) throw new DocumentError("pdf");
+  // An old Word file (.doc) or a password-protected .docx (both OLE files), or a PDF: the server reads them.
+  if (startsWith(bytes, OLE) || startsWith(bytes, PDF)) throw new DocumentError("needs_server");
   if (startsWith(bytes, ZIP)) {
     try {
       text = await readDocxText(bytes);
@@ -63,7 +64,7 @@ export async function readDocument(bytes: Uint8Array, fileName: string): Promise
     text = decodeText(bytes);
     if (looksBinary(text)) throw new DocumentError("unsupported");
   } else if (name.endsWith(".doc")) {
-    throw new DocumentError("legacy_word");
+    throw new DocumentError("unreadable"); // named .doc, but not a Word file
   } else throw new DocumentError("unsupported");
 
   text = text.replace(/\r\n?/g, "\n").replace(/^﻿/, "");
@@ -74,13 +75,13 @@ export async function readDocument(bytes: Uint8Array, fileName: string): Promise
 /** A file's text; for a PDF, how many scanned pages the server read by text recognition, or could not read. */
 export type FileText = { text: string; recognizedPages: number; unreadPages: number };
 
-/** Reads a File chosen in the browser; a PDF goes to `readPdf` (the server). */
-export async function readDocumentFile(file: File, readPdf?: (file: File) => Promise<FileText>): Promise<FileText> {
+/** Reads a File chosen in the browser; a PDF or an old Word file goes to `readOnServer`. */
+export async function readDocumentFile(file: File, readOnServer?: (file: File) => Promise<FileText>): Promise<FileText> {
   if (file.size > MAX_FILE_BYTES) throw new DocumentError("too_large");
   try {
     return { text: await readDocument(new Uint8Array(await file.arrayBuffer()), file.name), recognizedPages: 0, unreadPages: 0 };
   } catch (e) {
-    if (readPdf && e instanceof DocumentError && e.problem === "pdf") return readPdf(file);
+    if (readOnServer && e instanceof DocumentError && e.problem === "needs_server") return readOnServer(file);
     throw e;
   }
 }

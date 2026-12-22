@@ -1,19 +1,22 @@
 """Opening an uploaded document and getting its text, on our own server — never sent anywhere to be read.
 
 The same rules as the screens (apps/admin/src/data/documents.ts, docx.ts): the file's content decides
-what it is, not its name, so an old Word file or a renamed image gets a clear message instead of garbage.
-A .docx is a zip archive whose text is in word/document.xml; the XML is read with fixed patterns, not
-an XML parser, so nothing in the file can make the server fetch or expand anything. PDF files: app/core/pdf.py.
+what it is, not its name, so a password-protected Word file or a renamed image gets a clear message instead
+of garbage. A .docx is a zip archive whose text is in word/document.xml; the XML is read with fixed patterns,
+not an XML parser, so nothing in the file can make the server fetch or expand anything. PDF files:
+app/core/pdf.py. Old Word files (.doc, Word 97–2003), read here only: app/core/word97.py.
 """
 
 import io
 import logging
 import re
+import struct
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.core.pdf import OcrFailed, read_pdf, where
+from app.core.word97 import Word97Protected, ole_kind, read_doc_text
 
 log = logging.getLogger(__name__)
 
@@ -27,7 +30,7 @@ PDF = b"%PDF"
 
 
 class DocumentError(ValueError):
-    """`problem`: too_large, empty, legacy_word (.doc or a password-protected .docx),
+    """`problem`: too_large, empty, word_protected (a password-protected Word file, .doc or .docx),
     pdf_protected (a PDF that needs a password to open), scanned (a scanned PDF, and no text recognition on the
     server), ocr_failed (text recognition stopped), unsupported, unreadable."""
 
@@ -159,10 +162,20 @@ def read_document_text(data: bytes, file_name: str, recognize: Callable[[bytes],
     if len(data) > MAX_FILE_BYTES:
         raise DocumentError("too_large")
     name = file_name.lower()
-    if data.startswith(OLE):
-        raise DocumentError("legacy_word")
     pdf = None
-    if data.startswith(PDF):
+    if data.startswith(OLE):
+        # An old Word file (.doc), or a password-protected .docx (an OLE file with the encrypted package).
+        kind = ole_kind(data)
+        if kind != "word":
+            damaged = "unreadable" if name.endswith((".doc", ".docx")) else "unsupported"
+            raise DocumentError("word_protected" if kind == "encrypted" else damaged)
+        try:
+            text = read_doc_text(data)
+        except Word97Protected:
+            raise DocumentError("word_protected") from None
+        except (ValueError, OSError, struct.error, IndexError) as e:
+            raise DocumentError("unreadable") from e
+    elif data.startswith(PDF):
         pdf = _read_pdf(data, recognize)
         text = pdf.text
     elif data.startswith(ZIP):
@@ -175,7 +188,7 @@ def read_document_text(data: bytes, file_name: str, recognize: Callable[[bytes],
         if _looks_binary(text):
             raise DocumentError("unsupported")
     elif name.endswith(".doc"):
-        raise DocumentError("legacy_word")
+        raise DocumentError("unreadable")  # named .doc, but not a Word file
     else:
         raise DocumentError("unsupported")
 
