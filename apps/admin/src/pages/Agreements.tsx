@@ -767,7 +767,7 @@ export function ImportAgreement() {
               <input
                 id="im-file"
                 type="file"
-                accept=".docx,.pdf,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/plain"
+                accept=".docx,.doc,.pdf,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,application/pdf,text/plain"
                 className="block w-full text-sm file:me-3 file:rounded-full file:border-0 file:bg-brand-700 file:px-4 file:py-2 file:font-semibold file:text-white"
                 onChange={(e) => onFile(e.target.files?.[0])}
               />

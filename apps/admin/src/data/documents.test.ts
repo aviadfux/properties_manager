@@ -17,9 +17,10 @@ describe("recognizing files by their content", () => {
   });
 
   it.each([
-    ["an old Word file", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 1, 2]), "a.doc", "legacy_word"],
-    ["an old Word file renamed to .docx (or a password-protected one)", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), "a.docx", "legacy_word"],
-    ["a PDF renamed to .txt", enc("%PDF-1.7 ..."), "a.txt", "pdf"],
+    ["an old Word file (read by the server)", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 1, 2]), "a.doc", "needs_server"],
+    ["a password-protected .docx (an OLE file too)", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), "a.docx", "needs_server"],
+    ["a PDF renamed to .txt", enc("%PDF-1.7 ..."), "a.txt", "needs_server"],
+    ["a text file named .doc", enc("hello"), "a.doc", "unreadable"],
     ["a zip that is not a Word file", writeZip([["notes.txt", "hello"]]), "a.zip", "unsupported"],
     ["a damaged .docx", enc("PK\u0003\u0004 broken"), "a.docx", "unreadable"],
     ["an image renamed to .txt", new Uint8Array(Array.from({ length: 200 }, (_, i) => i % 32)), "a.txt", "unsupported"],
@@ -37,14 +38,16 @@ describe("recognizing files by their content", () => {
   });
 });
 
-describe("PDF files", () => {
+describe("PDF and old Word files", () => {
   it("go to the server's reader; without one, say so", async () => {
     const pdf = new File([enc("%PDF-1.7 ...")], "lease.pdf");
     const seen: string[] = [];
     const server = async (file: File) => (seen.push(file.name), { text: "שם: משה", recognizedPages: 1, unreadPages: 0 });
     expect(await readDocumentFile(pdf, server)).toEqual({ text: "שם: משה", recognizedPages: 1, unreadPages: 0 });
     expect(seen).toEqual(["lease.pdf"]);
-    expect(await problem(readDocumentFile(pdf))).toBe("pdf");
+    expect(await problem(readDocumentFile(pdf))).toBe("needs_server");
+    expect(await readDocumentFile(new File([new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])], "lease.doc"), server)).toMatchObject({ text: "שם: משה" });
+    seen.pop();
     // Other files never reach the server.
     expect(await readDocumentFile(new File([enc("שם: משה")], "a.txt"), server)).toEqual({ text: "שם: משה", recognizedPages: 0, unreadPages: 0 });
     expect(seen).toHaveLength(1);

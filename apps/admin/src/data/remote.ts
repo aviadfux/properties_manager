@@ -18,7 +18,7 @@ import type { Locale } from "@/i18n";
 import type { AgreementRecord, Check } from "./checks";
 import { clean, get, patch, post, put, request, ApiDetailError } from "./http";
 import type * as Sample from "./api";
-import { CheckError } from "./helpers";
+import { CheckError, InUseError, type UsedBy } from "./helpers";
 import { DocumentError, type DocumentProblem, type FileText } from "./documents";
 
 // Types from the sample module, helpers from helpers.ts: nothing here loads the sample data, so the
@@ -39,6 +39,20 @@ export const listTenants = (): Row<Sample.TenantRow[]> => read(get("/tenants"));
 export const getTenant = (id: ID): Row<Sample.TenantDetail> => read(get(`/tenants/${id}`));
 
 /** The full ID number: the API checks the role and writes the reveal to the audit log. */
+/** Deletes a record made by mistake; one still in use gives an InUseError saying by what. */
+async function remove(path: string): Promise<void> {
+  try {
+    await request("DELETE", path);
+  } catch (e) {
+    if (e instanceof ApiDetailError && e.code === "in_use") throw new InUseError((e.detail as { used_by: UsedBy[] }).used_by);
+    throw e;
+  }
+}
+export const deleteCustomer = (id: ID) => remove(`/customers/${id}`);
+export const deleteProperty = (id: ID) => remove(`/properties/${id}`);
+export const deleteTenant = (id: ID) => remove(`/tenants/${id}`);
+export const deleteLease = (id: ID) => remove(`/leases/${id}`);
+
 export async function revealCustomerTaxId(id: ID): Promise<string | undefined> {
   const r = await post<{ taxId: string | null }>(`/customers/${id}/reveal-tax-id`);
   return r.taxId ?? undefined;

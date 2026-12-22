@@ -11,7 +11,7 @@ from app.auth.deps import Ctx, require
 from app.core.portfolio import FAR_FUTURE
 from app.db.models import Customer, Ownership, Property
 from app.permissions import Permission
-from app.routers.common import apply, changes, get_or_404, record
+from app.routers.common import apply, changes, delete_unused, get_or_404, record
 from app.schemas import OwnershipIn, OwnershipOut, OwnershipUpdate
 
 router = APIRouter(prefix="/api/ownerships", tags=["ownerships"])
@@ -57,3 +57,9 @@ def update_ownership(ownership_id: uuid.UUID, body: OwnershipUpdate, ctx: Ctx = 
     if changed:
         record(ctx, "ownership.update", "ownership", ownership.id, changed)
     return OwnershipOut.model_validate(ownership)
+
+
+@router.delete("/{ownership_id}", status_code=204)
+def delete_ownership(ownership_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.properties_write))) -> None:
+    """An ownership entered by mistake. A sale ends the ownership by its end date instead."""
+    delete_unused(ctx, get_or_404(ctx, Ownership, ownership_id), "ownership")

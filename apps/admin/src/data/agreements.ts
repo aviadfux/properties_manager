@@ -61,8 +61,18 @@ type Line = { text: string; role: Role; block?: number }; // block: the index of
 //   <name>, ת.ז. <id> / <address> / טל: <phone>
 //   (להלן: "המזמין") מצד שני          ← the designation says whose block it is
 const PARTY_START = /^(?:בין|לבין|ובין|between|and)\s*:?$/i;
-const DESIGNATION = /\(\s*(?:להלן|hereinafter)[^"“”״']*["“”״']([^"“”״']+)["“”״']/i;
-const ADDRESS_START = /^(?:מרחוב|מרח['׳]|רחוב|of|residing at|address)\s+/i;
+// "בין : משה לוי ת.ז. …": the block's first line on the same line, after a colon.
+const PARTY_INLINE = /^((?:בין|לבין|ובין|between|and)\s*:)\s*(\S.*)$/i;
+// "(להלן: "המזמין")", also with words before "להלן": "(שתיקרא להלן: …", "(שיקראו ביחד ולחוד להלן: …".
+const DESIGNATION = /\(\s*(?:[^\s()"“”״']+\s+){0,3}(?:להלן|hereinafter)[^"“”״']*["“”״']([^"“”״']+)["“”״']/i;
+// Inside a party block the address may follow other words: "ממועד תחילת השכירות מרחוב הדקל 5, חולון".
+const BLOCK_ADDRESS = /^(?:of|residing at|address)\s+|(?:^|\s)(?:מרחוב|מרח['׳]|רחוב)\s+/i;
+
+/** "בין : משה לוי ת.ז. …" → "בין :" and the block's first line, as when they are on separate lines. */
+function splitInlineParty(line: string): string[] {
+  const m = PARTY_INLINE.exec(line.trim());
+  return m ? [m[1], m[2]] : [line];
+}
 
 function designationRole(name: string): Role {
   const n = normalizeLabel(name);
@@ -111,7 +121,7 @@ function scan(text: string): { lines: Line[]; labeled: Labeled[] } {
   const lines: Line[] = [];
   const labeled: Labeled[] = [];
   let role: Role = "other";
-  const raw = text.replace(DIRECTION_MARKS, "").replace(INVISIBLE, "").replace(/ /g, " ").replace(/\r\n?/g, "\n").split("\n");
+  const raw = text.replace(DIRECTION_MARKS, "").replace(INVISIBLE, "").replace(/ /g, " ").replace(/\r\n?/g, "\n").split("\n").flatMap(splitInlineParty);
   const blocks = partyBlocks(raw);
   for (let i = 0; i < raw.length; i++) {
     const line = raw[i].trim();
@@ -270,6 +280,47 @@ const MONTHLY = /כל חודש|חודשי|month/i;
 
 const sameText = (a: string, b: string) => a.replace(/[\s"'״׳.-]/g, "").toLowerCase() === b.replace(/[\s"'״׳.-]/g, "").toLowerCase();
 
+const RECITAL_START = /^(?:הואיל|והואיל|whereas)(?![\p{L}\p{N}_])/iu;
+const RECITALS_END = /^(?:לפיכך|אי ?לכך|now,? therefore)/i;
+const STREET = /(?:ברחוב|ברח['׳]|at)\s+([^()\n]+?)(?=\s*,?\s*(?:הידוע|והידוע|הידועה|known as|\(|;|$))/i;
+const PROPERTY_WORDS = /נכס|דירה|דירת|property|apartment|premises/i;
+const UNIT = /(?:דירת|דירה)(?:\s+מגורים)?\s+(?:מס['׳]?|מספר)\s*:?\s*(\d{1,5}[א-ת]?)(?!\d)|\b(?:apartment|apt\.?|unit)\s+(?:no\.?|number|#)\s*(\d{1,5})(?!\d)/i;
+
+/** Each recital ("הואיל …", "Whereas …") as one line: its own line and the lines that continue it. */
+function recitals(lines: Line[]): string[] {
+  const out: string[] = [];
+  let current: string[] | undefined;
+  for (const l of lines) {
+    if (l.role === "company" || RECITALS_END.test(l.text) || BULLET.test(l.text)) {
+      current = undefined;
+      continue;
+    }
+    if (RECITAL_START.test(l.text)) {
+      current = [l.text];
+      out.push("");
+    } else if (!current || current.length >= 4 || /[;.]\s*$/.test(current[current.length - 1])) {
+      current = undefined; // a recital ends with ";" or "." (or after four lines)
+      continue;
+    } else current.push(l.text);
+    out[out.length - 1] = current.join(" ");
+  }
+  return out;
+}
+
+/** The property a sentence describes: its street, apartment number and land registry numbers; "" if none. */
+function propertyIn(text: string): string {
+  const registry = parseRegistry(text);
+  const street = STREET.exec(text);
+  if (!registry && !(street && PROPERTY_WORDS.test(text))) return "";
+  let address = street?.[1].trim() && !/^[—_\-–.\s]+$/.test(street[1]) ? street[1].trim() : "";
+  const unit = UNIT.exec(text);
+  if (address && unit && !/\/|דירה|apartment|apt/i.test(address)) {
+    const number = unit[1] ?? unit[2];
+    address += /[א-ת]/.test(address) ? `, דירה ${number}` : `, apartment ${number}`;
+  }
+  return `${address}${registry ? `${address ? " " : ""}(גוש ${registry.block}, חלקה ${registry.parcel})` : ""}`;
+}
+
 export function extractAgreement(text: string, own: OwnValues): AgreementExtract {
   const { lines, labeled } = scan(text);
   const ownPhone = own.phone ? normalizePhone(own.phone) : undefined;
@@ -314,14 +365,16 @@ export function extractAgreement(text: string, own: OwnValues): AgreementExtract
   };
   const isLabeled = (l: Line) => Boolean(LABELED.exec(l.text) && labelKind(LABELED.exec(l.text)![2]));
   const blockName = blockLine(
-    (l) => !isLabeled(l) && !ADDRESS_START.test(l.text),
+    (l) => !isLabeled(l) && !BLOCK_ADDRESS.test(l.text),
     (l) => cleanName(l.text.split(/,?\s*(?:ת\.?\s?ז|ח\.?\s?פ|\bID\b|company no)/i)[0]),
   );
+  // The address in the block; none when the street was left blank ("מרח' ______, חולון").
   const blockAddress = blockLine(
-    (l) => ADDRESS_START.test(l.text),
+    (l) => BLOCK_ADDRESS.test(l.text),
     (l) => {
-      const v = l.text.replace(ADDRESS_START, "").trim();
-      return v && !/^[—_\-–.\s]+$/.test(v) ? v : undefined;
+      const m = BLOCK_ADDRESS.exec(l.text)!;
+      const v = l.text.slice(m.index + m[0].length).trim();
+      return v && !/^[—_\-–.\s]+$/.test(v) && !/^[_—–-]{2,}/.test(v) ? v : undefined;
     },
   );
   const name =
@@ -332,10 +385,12 @@ export function extractAgreement(text: string, own: OwnValues): AgreementExtract
   // An ID such as 034827139 also looks like a landline number; one right after "ID" is not a phone.
   const phone = byLabel("phone", normalizePhone) ?? byPattern(PHONE_IL, normalizePhone, { notNear: ID_WORD });
   const email = byLabel("email", cleanEmail) ?? byPattern(EMAIL, cleanEmail);
+  // A party written as a block has its address there or none: an address elsewhere in the text (the
+  // property's, in the recitals) is not the party's.
   const billingAddress =
     byLabel("address") ??
     blockAddress ??
-    byPattern(/(?:מרחוב|מרח['׳]|ברחוב|שכתובתו|שכתובתה|residing at|of address)\s+([^\n(]+?)(?=\s*(?:,\s*(?:טלפון|טל|נייד|phone|tel|mobile|דוא|e-?mail)|\(|$))/);
+    (ownerBlock.length ? undefined : byPattern(/(?:מרחוב|מרח['׳]|ברחוב|שכתובתו|שכתובתה|residing at|of address)\s+([^\n(]+?)(?=\s*(?:,\s*(?:טלפון|טל|נייד|phone|tel|mobile|דוא|e-?mail)|\(|$))/));
 
   const isCompany = /^5\d{8}$/.test(taxId?.value ?? "") || /בע["״]?מ|בעמ\b|\bltd\b|limited|\binc\b|חברה|שותפות|עמותה/i.test(name?.value ?? "");
   const kind: Found<PartyKind> = { value: isCompany ? "company" : "individual", line: (taxId ?? name)?.line ?? "", how: "pattern" };
@@ -378,7 +433,7 @@ export function extractAgreement(text: string, own: OwnValues): AgreementExtract
   for (const l of lines.filter((x) => x.role !== "company")) {
     const found = <T,>(value: T): Found<T> => ({ value, line: l.text, how: "pattern" });
     const start = new RegExp(`(?:החל מיום|מיום|commencing on|starting on|effective from|from)\\s+(${DATE.source})`, "i").exec(l.text);
-    const end = new RegExp(`(?:ועד יום|עד יום|until|through|ending on)\\s+(${DATE.source})`, "i").exec(l.text);
+    const end = new RegExp(`(?:ועד יום|עד יום|ועד ליום|עד ליום|וכלה ביום|until|through|ending on)\\s+(${DATE.source})`, "i").exec(l.text);
     if (start && parseDate(start[1])) terms.startDate ??= found(parseDate(start[1])!);
     if (end && parseDate(end[1])) terms.endDate ??= found(parseDate(end[1])!);
     // "…signed on <date>": in many agreements the term starts on signing.
@@ -413,14 +468,18 @@ export function extractAgreement(text: string, own: OwnValues): AgreementExtract
   const ownerIds = new Set(labeled.filter((l) => l.role === "owner" && labelKind(l.label) === "taxId").map((l) => l.value.replace(/\D/g, "")));
   const ownerNames = labeled.filter((l) => l.role === "owner" && labelKind(l.label) === "name").length;
 
-  // No properties section (most agreements): the property in the recitals, "…דירה ברחוב הרצל 12 ברמת גן, הידוע כגוש 6123 חלקה 45".
+  // No properties section (most agreements): the recitals that describe one, each read as one sentence even
+  // when it runs over several lines ("הואיל והמזמין הינו הבעלים של דירה מס' 12 … / המצויה ברחוב הרצל 12, רמת גן").
+  if (!properties.length) {
+    for (const recital of recitals(lines)) {
+      const value = propertyIn(recital);
+      if (value) properties.push({ value, line: recital, how: "pattern" });
+    }
+  }
+  // Else any line that does: "…דירה ברחוב הרצל 12 ברמת גן, הידוע כגוש 6123 חלקה 45".
   if (!properties.length) {
     for (const l of lines.filter((x) => x.role !== "company")) {
-      const registry = parseRegistry(l.text);
-      const street = /(?:ברחוב|ברח['׳]|at)\s+([^()\n]+?)(?=\s*,?\s*(?:הידוע|והידוע|הידועה|known as|\(|;|$))/i.exec(l.text);
-      if (!registry && !(street && /נכס|דירה|דירת|property|apartment|premises/i.test(l.text))) continue;
-      const address = street?.[1].trim() && !/^[—_\-–.\s]+$/.test(street[1]) ? street[1].trim() : "";
-      const value = `${address}${registry ? `${address ? " " : ""}(גוש ${registry.block}, חלקה ${registry.parcel})` : ""}`;
+      const value = propertyIn(l.text);
       if (value) properties.push({ value, line: l.text, how: "pattern" });
     }
   }

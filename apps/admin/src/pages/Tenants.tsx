@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
+import { DeleteButton } from "@/components/DeleteButton";
 import { IssueTable } from "@/components/IssueTable";
 import { Badge, Card, EntityLink, Fields, Loaded, Ltr, PageHeader, Table, Td } from "@/components/ui";
-import { getTenant, listTenants } from "@/data/api";
+import { deleteLease, deleteTenant, getTenant, listTenants } from "@/data/api";
 import { useI18n } from "@/i18n";
 import { primary } from "./Forms";
 
@@ -69,12 +70,25 @@ export function TenantDetail() {
   const { t, fmt } = useI18n();
   const query = useQuery({ queryKey: ["tenant", id], queryFn: () => getTenant(id) });
   const today = new Date().toISOString().slice(0, 10);
+  const navigate = useNavigate();
 
   return (
     <Loaded query={query}>
       {({ tenant: tn, leases, issues }) => (
         <>
-          <PageHeader title={tn.name} intro={`${t.kinds[tn.kind]} · #${tn.number}`} />
+          <PageHeader
+            title={tn.name}
+            intro={`${t.kinds[tn.kind]} · #${tn.number}`}
+            actions={
+              <DeleteButton
+                label={t.deleting.delete}
+                busyLabel={t.deleting.deleting}
+                confirm={t.deleting.confirm.tenant}
+                onDelete={() => deleteTenant(tn.id)}
+                onDone={() => navigate("/tenants", { replace: true })}
+              />
+            }
+          />
           <Card className="mb-8">
             <Fields
               items={[
@@ -87,7 +101,7 @@ export function TenantDetail() {
           </Card>
 
           <h2 className="mb-3 font-bold text-brand-900">{t.tenants.leases}</h2>
-          <Table head={[t.tenants.property, t.tenants.landlord, t.common.since, t.common.until, t.customers.rent, t.common.status]}>
+          <Table head={[t.tenants.property, t.tenants.landlord, t.common.since, t.common.until, t.customers.rent, t.common.status, ""]}>
             {leases.map((l) => {
               const status = l.endDate < today ? "ended" : l.startDate > today ? "upcoming" : "active";
               return (
@@ -101,6 +115,9 @@ export function TenantDetail() {
                   <Td>{fmt.money(l.monthlyRentMinor)}</Td>
                   <Td>
                     <Badge color={status === "active" ? "green" : "gray"}>{t.properties.leaseStatus[status]}</Badge>
+                  </Td>
+                  <Td>
+                    <DeleteButton small label={t.deleting.delete} busyLabel={t.deleting.deleting} confirm={t.deleting.confirm.lease} onDelete={() => deleteLease(l.id)} />
                   </Td>
                 </tr>
               );

@@ -26,6 +26,16 @@ export function propertyLine(p: Property, locale: Locale): string {
   return `${fullAddress(p)}${registry}`;
 }
 
+/** Tables that can keep a record from being deleted (the API's names). */
+export type UsedBy = "properties" | "ownerships" | "leases" | "issues" | "management_agreements" | "agreement_properties" | "payment_requests" | "outgoing_messages";
+
+/** Raised when a record cannot be deleted because others still refer to it; `usedBy` says which. */
+export class InUseError extends Error {
+  constructor(readonly usedBy: UsedBy[]) {
+    super("in_use");
+  }
+}
+
 /** Raised when an agreement fails its checks; `checks` says why, so screens can explain it. */
 export class CheckError extends Error {
   constructor(readonly checks: Check[]) {

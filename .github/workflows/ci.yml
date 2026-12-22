@@ -76,7 +76,9 @@ jobs:
       - run: uv run ruff check .
       # Known vulnerabilities in the libraries the API runs with (not the test tools).
       - run: uv export --locked --no-dev --format requirements-txt -o /tmp/requirements.txt
-      - run: uv run pip-audit -r /tmp/requirements.txt
+      # CVE-2026-137940 (Pillow ImageMath divide/modulo): no fixed release exists; the API never uses
+      # ImageMath (tests/test_dependencies.py). Remove the skip once Pillow ships a fix (docs/SECURITY.md §5).
+      - run: uv run pip-audit -r /tmp/requirements.txt --ignore-vuln CVE-2026-137940
       - run: uv run pytest
 
   image:
