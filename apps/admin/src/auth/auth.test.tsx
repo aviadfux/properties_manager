@@ -161,11 +161,44 @@ describe("first registration", () => {
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
   });
 
+  it("offers a further company from the sign-in screen, with the setup code", async () => {
+    apiMock.state.me = null;
+    apiMock.state.registration = true;
+    apiMock.state.codeRequired = true;
+    apiMock.on("POST /api/auth/register", (body) =>
+      body?.email === "taken@example.com" ? [409, { detail: "email_taken" }] : body?.setupCode === "sample-code" ? [200, NEW_USER] : [403, { detail: "invalid_setup_code" }],
+    );
+    const user = userEvent.setup();
+    renderApp("/");
+
+    await user.click(await screen.findByRole("button", { name: "Register a new company" }));
+    expect(await screen.findByRole("heading", { name: "Register a new company" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to sign in" }));
+    await user.click(await screen.findByRole("button", { name: "Register a new company" }));
+
+    await user.type(await screen.findByLabelText("Company name"), "Second Example Co");
+    await user.type(screen.getByLabelText("Your name"), "Ori Example");
+    await user.type(screen.getByLabelText("Email"), "taken@example.com");
+    await user.type(screen.getByLabelText("Password"), "a long sample password");
+    await user.type(screen.getByLabelText("Password again"), "a long sample password");
+    await user.type(screen.getByLabelText("Setup code"), "sample-code");
+    await user.click(screen.getByRole("button", { name: "Create the account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This email already has an account.");
+
+    await user.clear(screen.getByLabelText("Email"));
+    await user.type(screen.getByLabelText("Email"), "ori@example.com");
+    await user.click(screen.getByRole("button", { name: "Create the account" }));
+    expect(await screen.findByRole("heading", { name: "Set up two-step sign-in" })).toBeInTheDocument();
+    expect(lastBody("POST /api/auth/register")).toMatchObject({ organizationName: "Second Example Co", setupCode: "sample-code" });
+    expect(lastBody("POST /api/auth/first-run")).toBeUndefined();
+  });
+
   it("is not offered once someone exists", async () => {
     apiMock.state.me = null;
     renderApp("/");
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Company name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Register a new company" })).not.toBeInTheDocument();
   });
 });
 

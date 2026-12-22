@@ -52,7 +52,8 @@ Git ignores the file. Save a copy in the password manager.
    $env:PM_ENV_FILE=".env.hosted"; .venv\Scripts\python.exe -m app.cli create-user --org <id> --email <their email> --name "<their name>" --role managing_director
    ```
    Invitations by email replace this when email (Brevo) is connected.
-3. On a phone: open the address in the browser. Installing it to the home screen comes with the phone pass.
+3. **More companies:** on the sign-in screen, *Register a new company* creates a further company with its own manager (the same setup code is needed). Each company starts empty and sees none of the others' data. An email can belong to one company only. Give the setup code only to someone who should be able to open a company here; to stop registrations, remove `FIRST_RUN_CODE` from the server's settings.
+4. On a phone: open the address in the browser. Installing it to the home screen comes with the phone pass.
 
 ## 5. Feedback and fixes
 

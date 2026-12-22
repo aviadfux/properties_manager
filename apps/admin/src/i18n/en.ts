@@ -598,6 +598,12 @@ export const en: Dictionary = {
     firstRunTitle: "Welcome – first registration",
     firstRunIntro:
       "There are no users yet. Create your company's account here – you will be its manager, and can add employees later. Right after this you will set up two-step sign-in.",
+    newCompanyQuestion: "A new company?",
+    newCompany: "Register a new company",
+    newCompanyTitle: "Register a new company",
+    newCompanyIntro:
+      "A separate account for another management company: it starts empty and sees none of the other companies' data. You will be its manager. The server's setup code is needed, and right after this you will set up two-step sign-in.",
+    backToSignIn: "Back to sign in",
     organizationName: "Company name",
     yourName: "Your name",
     confirmPassword: "Password again",
@@ -626,6 +632,7 @@ export const en: Dictionary = {
       invalid_setup_code: "The setup code is wrong.",
       first_run_disabled: "First registration is turned off on this server.",
       password_too_short: "The password is too short.",
+      email_taken: "This email already has an account. Sign in with it, or register with another email.",
       passwords_differ: "The two passwords are different.",
       network: "Cannot reach the server. Check that the API is running and try again.",
       server: "The server is not available right now. Check that the API is running and try again.",

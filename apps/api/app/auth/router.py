@@ -55,7 +55,10 @@ def first_run_status(db: Session = Depends(get_db, scope="function")) -> FirstRu
     """Whether the screen should offer to register the first organization (only while the system is empty)."""
     s = get_settings()
     return FirstRunStatus(
-        available=service.first_run_available(db), code_required=s.first_run_code_required, password_min_length=s.password_min_length
+        available=service.first_run_available(db),
+        registration=service.registration_available(),
+        code_required=s.first_run_code_required,
+        password_min_length=s.password_min_length,
     )
 
 
@@ -65,6 +68,28 @@ def first_run(body: FirstRunIn, request: Request, response: Response, db: Sessio
     ip = client_ip(request)
     try:
         token, user = service.first_run(
+            db,
+            organization_name=body.organization_name,
+            language=body.language.value,
+            name=body.name,
+            email=body.email,
+            password=body.password,
+            setup_code=body.setup_code,
+            ip=ip,
+        )
+    except service.AuthError as e:
+        raise HTTPException(e.status, e.code) from None
+    _set_cookie(response, token)
+    identity = service.identify(db, token)
+    return Me(name=user.name, email=user.email, role=identity.role, organization_id=identity.organization_id, mfa_setup_required=True)
+
+
+@router.post("/register")
+def register(body: FirstRunIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function")) -> Me:
+    """A further organization and its managing director (setup code on a server); 2FA is set up next."""
+    ip = client_ip(request)
+    try:
+        token, user = service.register_organization(
             db,
             organization_name=body.organization_name,
             language=body.language.value,

@@ -3,7 +3,8 @@
 // nothing about the session is kept in localStorage or the URL.
 
 export type Me = { name: string; email: string; role: string | null; organizationId: string; mfaSetupRequired: boolean };
-export type FirstRunStatus = { available: boolean; codeRequired: boolean; passwordMinLength: number };
+/** `available`: the system is empty (first registration); `registration`: a further company may be registered. */
+export type FirstRunStatus = { available: boolean; registration: boolean; codeRequired: boolean; passwordMinLength: number };
 export type FirstRunIn = { organizationName: string; name: string; email: string; password: string; language: "he" | "en"; setupCode?: string };
 export type TotpSetup = { secret: string; uri: string };
 
@@ -51,6 +52,7 @@ export async function getMe(): Promise<Me | null> {
 
 export const getFirstRunStatus = () => call<FirstRunStatus>("/auth/first-run");
 export const registerFirst = (body: FirstRunIn) => call<Me>("/auth/first-run", body);
+export const registerOrganization = (body: FirstRunIn) => call<Me>("/auth/register", body);
 export const signIn = (body: { email: string; password: string; code?: string }) => call<Me>("/auth/login", body);
 export const signOut = () => call<void>("/auth/logout", {});
 export const startTotpSetup = () => call<TotpSetup>("/auth/totp/setup", {});

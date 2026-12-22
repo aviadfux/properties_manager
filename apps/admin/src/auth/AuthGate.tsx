@@ -43,7 +43,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   if (me.data === null) {
-    return firstRun.data?.available ? <FirstRun status={firstRun.data} /> : <SignIn />;
+    return firstRun.data?.available ? <FirstRun status={firstRun.data} /> : <SignIn status={firstRun.data} />;
   }
   if (me.data.mfaSetupRequired) return <TotpSetup me={me.data} />;
   return <SignedInContext.Provider value={me.data}>{children}</SignedInContext.Provider>;
