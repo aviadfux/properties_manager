@@ -13,6 +13,7 @@
     uv run python -m app.cli init-real-env            create .env.real for the real data on this computer
     uv run python -m app.cli hosted-env               create .env.hosted, the hosted server's settings
     uv run python -m app.cli feedback-summary         feedback items per organization and status (counts only)
+    uv run python -m app.cli places-update            Israel's localities and streets, from data.gov.il (public data)
     uv run python -m app.cli backup                   back up the database to BACKUP_DIR
     uv run python -m app.cli restore-check [--file F] restore a backup into a scratch database and count it
     uv run python -m app.cli ocr-check                whether text recognition for scanned PDF files is installed
@@ -175,6 +176,15 @@ def cmd_feedback_summary(args: argparse.Namespace) -> None:
         print("No feedback yet.")
     for org, kind, status, count in rows:
         print(f"{org}: {kind} {status}: {count}")
+
+
+def cmd_places_update(args: argparse.Namespace) -> None:
+    """Downloads Israel's localities and streets (public data, data.gov.il) into app/redaction/places.json."""
+    from app.redaction import places
+
+    data = places.build()
+    places.write(data)
+    print(f"Localities: {len(data['localities'])}; streets: {sum(map(len, data['streets'].values()))}. Commit app/redaction/places.json.")
 
 
 def cmd_ocr_check(args: argparse.Namespace) -> None:
@@ -418,6 +428,7 @@ def main() -> None:
     sub.add_parser("list-orgs").set_defaults(run=cmd_list_orgs)
     sub.add_parser("backup").set_defaults(run=cmd_backup)
     sub.add_parser("ocr-check").set_defaults(run=cmd_ocr_check)
+    sub.add_parser("places-update").set_defaults(run=cmd_places_update)
     p = sub.add_parser("pdf-check")
     p.add_argument("file")
     p.set_defaults(run=cmd_pdf_check)

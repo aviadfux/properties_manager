@@ -1,0 +1,48 @@
+# 2026-12-21: the customer's first feedback on contract import
+
+## Asked
+- Show the customer's message and fix it. It was not in Gmail; the user passed on the points and two sample PDFs (a lease, a management agreement).
+- The customer's points: accept `.doc`; in the management agreement the owner's address belongs under the owner's name and ID (when it is there at all), and the property is in the first "הואיל"; in the lease, the property is also in the first "הואיל". Questions: how are texts read (a language model?), and how is a tenant linked to an owner?
+
+## Found
+- The sample files were said to be without personal data, but pages 8–10 of the lease (guarantee, promissory note) still hold real-looking names and ID numbers, and the agreement's header shows the management company's logo. Nothing from them went into the repository: all test texts are invented, in the same layout. The user was told.
+- Reading is fixed rules (no language model): agreements in the browser (`agreements.ts`) and the same rules on the server (`contracts.py`), kept identical by `contracts-export.test.ts` → `tests/screens/contracts.json`; leases on the server only.
+- With the sample layouts: the agreement took the property's address as the owner's (the owner's street was blank), and split "הנמל ,5 אשקלון" with "5 אשקלון" as the city. The lease found no tenant, landlord or property, and no end date.
+
+## Built
+- `pdf.py`: `tidy_hebrew_punctuation`: a comma, dash or dot at the edge of a number in a Hebrew line goes back where it was typed (",5" → "5,", "ל12-" → "ל-12", ".16/11/2027" → "16/11/2027.").
+- Contract rules (both readers): "בין : name" on one line; "(שתיקרא להלן: …)" designations; a party's address only from its own block, empty when its street is blank; the property from the recitals read as one sentence over several lines, with the apartment number ("דירה מס' 12"); "וכלה ביום" / "עד ליום" end dates.
+- Leases only: an end date on the line after "וכלה ביום"; "הינה ל-12 חודשים"; floors in words ("קומה חמישית").
+- `.doc` (Word 97–2003): `app/core/word97.py` (olefile 0.47, pinned) reads the main text through the piece table, in memory; the screens send `.doc` files to the server as they do PDFs. Problem codes: `legacy_word` became `word_protected` (password-protected Word files only), `pdf` became `needs_server` (the demo has no server). `tests/doc_maker.py` builds test `.doc` files.
+- Docs: SECURITY.md (accepted files), DATA_MODEL.md (reading rules).
+
+## Verified
+- API: ruff clean; pytest 288 passed. Admin: tsc clean; vitest 361 passed.
+- A `.doc` saved by Word on this PC from invented text reads back exactly, and the agreement reader gets the name and no owner address from it.
+- Not verified: the customer's actual PDF files through our PDF reader. The punctuation fix is based on how their text looked, not on running these files, because real documents are not read here. The user should upload both samples in the app and check the reading.
+- pip-audit reports advisories in `filelock` 4.2.10, which comes only from the dev tool pip-audit (it was there before this change).
+
+## Next
+1. The user tries both sample files (and a `.doc`) in the app, and sends back what is still wrong.
+2. Feedback notification: today feedback is seen only on the app's Feedback page. Proposed: an email to support for each new item (no message text in it), once a provider (Brevo) is set up.
+3. Answer the customer: no language model; tenants are linked to owners through the property.
+
+# 2026-12-22: hiding personal details before AI-assisted reading
+
+## Decided
+- The user's plan: a local model hides the personal details, an outside model reads the hidden text, and the details are put back on our server. This is SECURITY.md's existing design. The user's concern: the local model taking street names (named after people) for names. The answer: hiding is reversible, so over-hiding loses nothing; whole addresses are marked before the name model runs, using the official lists of localities and streets.
+
+## Built
+- `apps/api/app/redaction/pseudonymize.py`: the layers (known values → rules → addresses → name model), typed placeholders, `restore`, `leaks` (kinds only), `for_outside_service` (no model → nothing sent; any leak → blocked).
+- `places.py` + `places.json` (data.gov.il: 1,331 localities, 62,727 streets; `app.cli places-update`).
+- `tests/test_redaction.py` (49 tests): streets named after people, contract words, "דרך" as an everyday word, amounts and dates, rules, known values, restoring, every invented agreement and lease in the tests, the leak check, the list builder.
+- SECURITY.md: "Built so far".
+
+## Verified
+- API: ruff clean; pytest 337 passed.
+- Not built or verified: a real name model, the outside call, and a measured test set.
+
+## Next (needs the user)
+1. Choose the name model and where it runs: DictaBERT-NER needs PyTorch or ONNX and about 1 GB of memory, more than Render's free plan gives.
+2. Choose the outside provider (zero-retention terms, data-processing agreement) and get the lawyer's approval. The call itself goes behind a setting that is off by default.
+3. The measured test set of about 30 invented contracts.
