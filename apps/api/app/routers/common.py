@@ -5,9 +5,15 @@ from typing import Any
 
 from fastapi import HTTPException
 from pydantic import BaseModel
+from sqlalchemy import select
 
 from app import audit
 from app.auth.deps import Ctx
+from app.db.base import Base
+from app.db.models import ActorType, Issue, IssueEvent
+
+# Who reported an issue, or acted in it, is kept by type and id, without a foreign key.
+_ACTORS = {"customers": ActorType.customer, "tenants": ActorType.tenant}
 
 
 def get_or_404[T](ctx: Ctx, model: type[T], row_id: uuid.UUID, code: str = "not_found", status: int = 404) -> T:
@@ -44,3 +50,43 @@ def record(ctx: Ctx, action: str, entity_type: str, entity_id: uuid.UUID, fields
         entity_id=entity_id,
         detail={"fields": fields} if fields else None,
     )
+
+
+def used_by(ctx: Ctx, table: str, row_id: uuid.UUID, ignore: frozenset[str] = frozenset()) -> list[str]:
+    """The tables with rows that still point to this one (empty: nothing uses it).
+
+    Read from the foreign keys themselves, so a table added later is counted without changing this;
+    and an issue reported by (or with notes from) a customer or tenant counts as using them.
+    """
+    found = []
+    for other in Base.metadata.sorted_tables:
+        if other.name in ignore:
+            continue
+        for fk in other.foreign_key_constraints:
+            if fk.referred_table.name != table:
+                continue
+            column = next(c for c in fk.columns if c.name != "organization_id")
+            if ctx.db.scalar(select(column).where(column == row_id).limit(1)) is not None:
+                found.append(other.name)
+                break
+    if table in _ACTORS and "issues" not in found:
+        kind = _ACTORS[table]
+        reported = select(Issue.id).where(Issue.reporter_type == kind, Issue.reporter_id == row_id).limit(1)
+        acted = select(IssueEvent.id).where(IssueEvent.actor_type == kind, IssueEvent.actor_id == row_id).limit(1)
+        if ctx.db.scalar(reported) is not None or ctx.db.scalar(acted) is not None:
+            found.append("issues")
+    return found
+
+
+def delete_unused(ctx: Ctx, row: Any, entity_type: str, ignore: frozenset[str] = frozenset()) -> None:
+    """Deletes a record only when nothing points to it; otherwise 409 with what still uses it.
+
+    For records made by mistake. A record with history (leases, issues, payments…) stays: a customer
+    is made inactive, a lease or an ownership ends by its date. The audit log keeps that it was deleted.
+    """
+    blocking = used_by(ctx, row.__tablename__, row.id, ignore)
+    if blocking:
+        raise HTTPException(409, {"code": "in_use", "used_by": blocking})
+    ctx.db.delete(row)
+    ctx.db.flush()
+    record(ctx, f"{entity_type}.delete", entity_type, row.id)

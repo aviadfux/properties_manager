@@ -758,6 +758,27 @@ export const en: Dictionary = {
     crashBody: "The error was reported automatically. Reload the page to continue.",
     reload: "Reload",
   },
+  deleting: {
+    delete: "Delete",
+    deleting: "Deleting…",
+    confirm: {
+      customer: "Delete this customer? Only a customer created by mistake, with no properties, agreements, issues or payment requests, can be deleted.",
+      property: "Delete this property? Only a property created by mistake, with no parts, leases, issues, agreements or payment requests, can be deleted. Its link to the owners is deleted with it.",
+      tenant: "Delete this tenant? Only a tenant without leases can be deleted.",
+      lease: "Delete this lease? A lease that really ended keeps its end date; delete only a lease entered by mistake.",
+    },
+    inUse: (what: string) => `Not deleted: the record is still in use (${what}). A customer who left is marked inactive instead.`,
+    usedBy: {
+      properties: "parts of the property",
+      ownerships: "property ownerships",
+      leases: "leases",
+      issues: "issues",
+      management_agreements: "management agreements",
+      agreement_properties: "management agreements",
+      payment_requests: "payment requests",
+      outgoing_messages: "sent messages",
+    },
+  },
   actionErrors: {
     server_only: "Reading leases needs the server (not available on the sample data).",
     document_unreadable: "The file cannot be read.",

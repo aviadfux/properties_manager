@@ -379,3 +379,33 @@ describe("search", () => {
     expect((await api.search("052-123-4567")).map((r) => r.id)).toContain("c1");
   });
 });
+
+describe("deleting records made by mistake", () => {
+  it("refuses what is still in use and says by what", async () => {
+    await expect(api.deleteTenant("t9")).rejects.toMatchObject({ usedBy: ["leases", "issues"] });
+    await expect(api.deleteCustomer("c1")).rejects.toMatchObject({ message: "in_use" });
+    await expect(api.deleteProperty("p16")).rejects.toMatchObject({ usedBy: ["properties", "agreement_properties"] });
+    expect(db.tenants.some((t) => t.id === "t9")).toBe(true);
+  });
+
+  it("removes a lease, then its tenant; a property takes its ownerships with it", async () => {
+    const tenant = db.tenants.find((t) => !db.issues.some((i) => i.reporter.id === t.id) && !db.issueEvents.some((e) => e.actor.id === t.id))!;
+    for (const lease of db.leases.filter((l) => l.tenantId === tenant.id)) await api.deleteLease(lease.id);
+    await api.deleteTenant(tenant.id);
+    expect(db.tenants.some((t) => t.id === tenant.id)).toBe(false);
+
+    const free = db.properties.find(
+      (p) =>
+        db.ownerships.some((o) => o.propertyId === p.id) &&
+        !db.properties.some((c) => c.parentId === p.id) &&
+        !db.leases.some((l) => l.propertyId === p.id) &&
+        !db.issues.some((i) => i.propertyId === p.id) &&
+        !db.agreements.some((a) => a.propertyIds.includes(p.id)) &&
+        !db.paymentRequests.some((r) => r.propertyId === p.id),
+    );
+    if (free) {
+      await api.deleteProperty(free.id);
+      expect(db.ownerships.some((o) => o.propertyId === free.id)).toBe(false);
+    }
+  });
+});

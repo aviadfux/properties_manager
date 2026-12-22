@@ -2,7 +2,7 @@
 // router, layout and data layer.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { writeDocx } from "@/data/docx";
 import { toBlocks } from "@/data/templates";
 import { renderApp } from "@/test/utils";
@@ -314,5 +314,24 @@ describe("checks", () => {
     await user.clear(body);
     await user.type(body, "Name: {{{{customer.name}}");
     expect(screen.getByText(/The template lacks fields/)).toHaveTextContent("ID / company no.");
+  });
+});
+
+// Last: these change the sample data.
+describe("deleting", () => {
+  it("refuses a tenant with leases and says why, then removes a lease row", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    renderApp("/tenants/t9");
+    const header = (await screen.findByRole("heading", { level: 1 })).closest("div")!.parentElement!;
+    await user.click(within(header).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not deleted: the record is still in use (leases, issues)");
+
+    const rows = () => screen.getAllByRole("button", { name: "Delete" }).length;
+    const before = rows();
+    await user.click(screen.getAllByRole("button", { name: "Delete" })[1]);
+    await waitFor(() => expect(rows()).toBe(before - 1));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Delete this lease?"));
+    vi.restoreAllMocks();
   });
 });

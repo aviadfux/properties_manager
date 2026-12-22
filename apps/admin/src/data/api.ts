@@ -33,7 +33,7 @@ import { normalizePhone, parseRegistry } from "./agreements";
 import { checkCustomer, checkTerms, hasErrors, type AgreementRecord, type Check, type CustomerFields } from "./checks";
 import { render } from "./templates";
 import { DocumentError, type FileText } from "./documents";
-import { CheckError, describeFee, fullAddress, propertyLabel, propertyLine } from "./helpers";
+import { CheckError, describeFee, fullAddress, InUseError, propertyLabel, propertyLine, type UsedBy } from "./helpers";
 
 // Pure helpers live in helpers.ts so the app (remote.ts) can use them without the sample data.
 export { CheckError, describeFee, propertyLabel, propertyLine } from "./helpers";
@@ -354,6 +354,54 @@ export function getTenant(id: ID): Promise<TenantDetail> {
     .map(toIssueRow)
     .sort(byUrgencyThenAge);
   return delay({ tenant, leases, issues });
+}
+
+// ---------- deleting records made by mistake ----------
+// Only what nothing refers to, as the API does (apps/api/app/routers/common.py, delete_unused).
+
+function removeUnused<T extends { id: ID }>(rows: T[], id: ID, uses: [UsedBy, boolean][]): Promise<void> {
+  find(rows, id);
+  const usedBy = uses.filter(([, used]) => used).map(([name]) => name);
+  if (usedBy.length) return Promise.reject(new InUseError(usedBy));
+  rows.splice(rows.findIndex((r) => r.id === id), 1);
+  return delay(undefined);
+}
+
+/** An issue reported by them, or with a note from them, keeps a customer or tenant. */
+const inIssues = (type: "customer" | "tenant", id: ID) =>
+  db.issues.some((i) => i.reporter.type === type && i.reporter.id === id) || db.issueEvents.some((e) => e.actor.type === type && e.actor.id === id);
+
+export function deleteCustomer(id: ID): Promise<void> {
+  return removeUnused(db.customers, id, [
+    ["ownerships", db.ownerships.some((o) => o.customerId === id)],
+    ["issues", db.issues.some((i) => i.customerId === id) || inIssues("customer", id)],
+    ["management_agreements", db.agreements.some((a) => a.customerId === id)],
+    ["payment_requests", db.paymentRequests.some((r) => r.customerId === id)],
+    ["outgoing_messages", db.outgoingMessages.some((m) => m.customerId === id)],
+  ]);
+}
+
+/** Its ownerships go with it: without the property they say nothing. */
+export async function deleteProperty(id: ID): Promise<void> {
+  await removeUnused(db.properties, id, [
+    ["properties", db.properties.some((p) => p.parentId === id)],
+    ["leases", db.leases.some((l) => l.propertyId === id)],
+    ["issues", db.issues.some((i) => i.propertyId === id)],
+    ["agreement_properties", db.agreements.some((a) => a.propertyIds.includes(id))],
+    ["payment_requests", db.paymentRequests.some((r) => r.propertyId === id)],
+  ]);
+  for (let i = db.ownerships.length - 1; i >= 0; i--) if (db.ownerships[i].propertyId === id) db.ownerships.splice(i, 1);
+}
+
+export function deleteTenant(id: ID): Promise<void> {
+  return removeUnused(db.tenants, id, [
+    ["leases", db.leases.some((l) => l.tenantId === id)],
+    ["issues", inIssues("tenant", id)],
+  ]);
+}
+
+export function deleteLease(id: ID): Promise<void> {
+  return removeUnused(db.leases, id, []);
 }
 
 export type IssueFilter = { status?: "open" | "closed" | "all" | IssueStatus; urgency?: Urgency; customerId?: ID; propertyId?: ID; q?: string };

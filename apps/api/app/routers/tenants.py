@@ -7,7 +7,7 @@ from app.auth.deps import Ctx, require
 from app.db.models import Tenant
 from app.numbering import next_number
 from app.permissions import Permission
-from app.routers.common import apply, changes, get_or_404, record
+from app.routers.common import apply, changes, delete_unused, get_or_404, record
 from app.schemas import TaxIdOut, TenantDetail, TenantIn, TenantOut, TenantRow, TenantUpdate
 from app.security import crypto
 
@@ -54,6 +54,12 @@ def update_tenant(tenant_id: uuid.UUID, body: TenantUpdate, ctx: Ctx = Depends(r
     if changed:
         record(ctx, "tenant.update", "tenant", tenant.id, changed)
     return views.tenant(tenant)
+
+
+@router.delete("/{tenant_id}", status_code=204)
+def delete_tenant(tenant_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.tenants_write))) -> None:
+    """Only a tenant without leases."""
+    delete_unused(ctx, get_or_404(ctx, Tenant, tenant_id), "tenant")
 
 
 @router.post("/{tenant_id}/reveal-tax-id")

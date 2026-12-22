@@ -8,7 +8,7 @@ from app.auth.deps import Ctx, require
 from app.db.models import Customer
 from app.numbering import next_number
 from app.permissions import Permission
-from app.routers.common import apply, changes, get_or_404, record
+from app.routers.common import apply, changes, delete_unused, get_or_404, record
 from app.schemas import CustomerDetail, CustomerIn, CustomerOut, CustomerRow, CustomerUpdate, TaxIdOut
 from app.security import crypto
 
@@ -67,6 +67,12 @@ def update_customer(customer_id: uuid.UUID, body: CustomerUpdate, ctx: Ctx = Dep
     if changed:
         record(ctx, "customer.update", "customer", customer.id, changed)
     return views.customer(customer)
+
+
+@router.delete("/{customer_id}", status_code=204)
+def delete_customer(customer_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.customers_write))) -> None:
+    """Only a customer nothing refers to (no properties, agreements, issues or payment requests)."""
+    delete_unused(ctx, get_or_404(ctx, Customer, customer_id), "customer")
 
 
 @router.post("/{customer_id}/reveal-tax-id")

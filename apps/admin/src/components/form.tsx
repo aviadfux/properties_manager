@@ -1,5 +1,6 @@
 // Small form pieces shared by the settings and payment forms.
 import type { ReactNode } from "react";
+import { InUseError } from "@/data/helpers";
 import { useI18n } from "@/i18n";
 
 export const input =
@@ -29,6 +30,14 @@ export function toMinor(shekels: string): number | undefined {
 export function ActionError({ error }: { error: unknown }) {
   const { t } = useI18n();
   if (!error) return null;
+  if (error instanceof InUseError) {
+    const what = [...new Set(error.usedBy.map((u) => t.deleting.usedBy[u]))].join(", ");
+    return (
+      <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+        {t.deleting.inUse(what)}
+      </p>
+    );
+  }
   const code = error instanceof Error ? error.message : String(error);
   const known = (t.actionErrors as Record<string, unknown>)[code];
   return (

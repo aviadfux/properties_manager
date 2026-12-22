@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
+import { DeleteButton } from "@/components/DeleteButton";
 import { History } from "@/components/History";
 import { IssueTable } from "@/components/IssueTable";
 import { Badge, Card, Empty, EntityLink, Fields, Loaded, PageHeader, Table, Tabs, Td, type Tone } from "@/components/ui";
-import { getProperty, listProperties, propertyLabel, type Occupancy, type PropertyRow } from "@/data/api";
+import { deleteLease, deleteProperty, getProperty, listProperties, propertyLabel, type Occupancy, type PropertyRow } from "@/data/api";
 import { isContainerKind } from "@/domain/types";
 import { useI18n } from "@/i18n";
 
@@ -100,6 +101,7 @@ export function PropertyDetail() {
   const { t, fmt } = useI18n();
   const query = useQuery({ queryKey: ["property", id], queryFn: () => getProperty(id) });
   const [tab, setTab] = useState<Tab | undefined>();
+  const navigate = useNavigate();
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -124,8 +126,17 @@ export function PropertyDetail() {
               title={`${propertyLabel(p)}, ${p.city}`}
               intro={`${t.propertyKinds[p.kind]} · #${p.number}`}
               actions={
-                <div className="text-end">
-                  <OccupancyBadge p={p} />
+                <div className="flex flex-wrap items-start gap-4">
+                  <div className="text-end">
+                    <OccupancyBadge p={p} />
+                  </div>
+                  <DeleteButton
+                    label={t.deleting.delete}
+                    busyLabel={t.deleting.deleting}
+                    confirm={t.deleting.confirm.property}
+                    onDelete={() => deleteProperty(p.id)}
+                    onDone={() => navigate("/properties", { replace: true })}
+                  />
                 </div>
               }
             />
@@ -180,7 +191,7 @@ export function PropertyDetail() {
               )}
               {active === "leases" &&
                 (leases.length ? (
-                  <Table head={[t.nav.tenants, t.common.since, t.common.until, t.customers.rent, t.common.status]}>
+                  <Table head={[t.nav.tenants, t.common.since, t.common.until, t.customers.rent, t.common.status, ""]}>
                     {leases.map((l) => {
                       const status = l.endDate < today ? "ended" : l.startDate > today ? "upcoming" : "active";
                       return (
@@ -193,6 +204,9 @@ export function PropertyDetail() {
                           <Td>{fmt.money(l.monthlyRentMinor)}</Td>
                           <Td>
                             <Badge color={status === "active" ? "green" : "gray"}>{t.properties.leaseStatus[status]}</Badge>
+                          </Td>
+                          <Td>
+                            <DeleteButton small label={t.deleting.delete} busyLabel={t.deleting.deleting} confirm={t.deleting.confirm.lease} onDelete={() => deleteLease(l.id)} />
                           </Td>
                         </tr>
                       );

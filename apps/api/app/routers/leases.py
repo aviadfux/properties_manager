@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.auth.deps import Ctx, require
 from app.db.models import Lease, Property, Tenant
 from app.permissions import Permission
-from app.routers.common import apply, changes, get_or_404, record
+from app.routers.common import apply, changes, delete_unused, get_or_404, record
 from app.schemas import LeaseIn, LeaseOut, LeaseUpdate
 
 router = APIRouter(prefix="/api/leases", tags=["leases"])
@@ -37,3 +37,9 @@ def update_lease(lease_id: uuid.UUID, body: LeaseUpdate, ctx: Ctx = Depends(requ
     if changed:
         record(ctx, "lease.update", "lease", lease.id, changed)
     return LeaseOut.model_validate(lease)
+
+
+@router.delete("/{lease_id}", status_code=204)
+def delete_lease(lease_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.leases_write))) -> None:
+    """A lease entered by mistake. A lease that really ended keeps its end date instead."""
+    delete_unused(ctx, get_or_404(ctx, Lease, lease_id), "lease")

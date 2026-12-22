@@ -46,3 +46,21 @@
 1. Choose the name model and where it runs: DictaBERT-NER needs PyTorch or ONNX and about 1 GB of memory, more than Render's free plan gives.
 2. Choose the outside provider (zero-retention terms, data-processing agreement) and get the lawyer's approval. The call itself goes behind a setting that is off by default.
 3. The measured test set of about 30 invented contracts.
+
+# 2026-12-22 (later): deleting records
+
+## Asked
+- Can the user delete owners, tenants and properties? There was no way to. Then: add it, commit, open a pull request, merge to main.
+- Costs of the paid options were answered in the conversation: Render Standard about $25/month (the name model needs about 1 GB); Neon and Brevo free plans are enough for now; Claude about 3–10¢ per contract.
+
+## Built
+- API: `DELETE` for customers, properties, tenants, leases and ownerships (`routers/common.py`: `used_by`, `delete_unused`). Refused with 409 `in_use` plus the tables still using the record; issues reported by a customer or tenant count. A property takes its ownerships with it. Same permissions as editing; every deletion is in the audit log.
+- Admin: a Delete button (asks to confirm) on the customer, property and tenant pages and on every lease row; the refusal says what still uses the record. The sample layer (`api.ts`) follows the same rules.
+- Tests: `tests/test_deleting.py`; `api.test.ts` "deleting records made by mistake"; `app.test.tsx` "deleting".
+
+## Verified
+- API: ruff clean; pytest 343 passed. Admin: tsc clean; vitest 364 passed.
+
+## Next
+- Removing an ownership from the screens (the API has it; the property page does not show ownership ids yet).
+- Erasing personal details on a privacy request, once the retention periods are decided.

@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { ChannelBadge } from "@/components/Channel";
+import { DeleteButton } from "@/components/DeleteButton";
 import { History } from "@/components/History";
 import { Icon } from "@/components/icons";
 import { SensitiveValue } from "@/components/Sensitive";
 import { IssueTable } from "@/components/IssueTable";
 import { Badge, Card, Empty, EntityLink, Fields, Loaded, Ltr, PageHeader, Table, Tabs, Td } from "@/components/ui";
-import { getCustomer, listAgreements, listCustomers, listPaymentRequests } from "@/data/api";
+import { deleteCustomer, getCustomer, listAgreements, listCustomers, listPaymentRequests } from "@/data/api";
 import { useI18n } from "@/i18n";
 import { AgreementTable } from "./Agreements";
 import { primary, secondary } from "./Forms";
@@ -68,6 +69,7 @@ export function CustomerDetail() {
   const { t, fmt } = useI18n();
   const query = useQuery({ queryKey: ["customer", id], queryFn: () => getCustomer(id) });
   const [tab, setTab] = useState<Tab>("issues");
+  const navigate = useNavigate();
   const payments = useQuery({ queryKey: ["payment-requests", "customer", id], queryFn: () => listPaymentRequests({ status: "all", customerId: id }) });
   const agreements = useQuery({ queryKey: ["agreements", "customer", id], queryFn: () => listAgreements({ customerId: id }) });
 
@@ -90,6 +92,13 @@ export function CustomerDetail() {
                       {c.email}
                     </a>
                   )}
+                  <DeleteButton
+                    label={t.deleting.delete}
+                    busyLabel={t.deleting.deleting}
+                    confirm={t.deleting.confirm.customer}
+                    onDelete={() => deleteCustomer(c.id)}
+                    onDone={() => navigate("/customers", { replace: true })}
+                  />
                 </div>
               }
             />
