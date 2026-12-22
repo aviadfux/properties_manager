@@ -4,7 +4,7 @@ import { useId, useMemo, useState, type FormEvent, type InputHTMLAttributes, typ
 import { encode } from "uqr";
 import { Logo } from "@/components/Logo";
 import { useI18n } from "@/i18n";
-import { ApiError, confirmTotpSetup, registerFirst, signIn, startTotpSetup, type FirstRunStatus, type Me } from "./client";
+import { ApiError, confirmTotpSetup, registerFirst, registerOrganization, signIn, startTotpSetup, type FirstRunStatus, type Me } from "./client";
 import { ME_KEY, useSignOut } from "./session";
 
 const input =
@@ -82,7 +82,13 @@ const codeProps = { inputMode: "numeric", autoComplete: "one-time-code", pattern
 
 // ---------- sign in ----------
 
-export function SignIn() {
+export function SignIn({ status }: { status?: FirstRunStatus }) {
+  const [registering, setRegistering] = useState(false);
+  if (registering && status?.registration) return <FirstRun status={status} further onBack={() => setRegistering(false)} />;
+  return <SignInForm onRegister={status?.registration ? () => setRegistering(true) : undefined} />;
+}
+
+function SignInForm({ onRegister }: { onRegister?: () => void }) {
   const { t } = useI18n();
   const errorText = useErrorText();
   const client = useQueryClient();
@@ -150,13 +156,22 @@ export function SignIn() {
           </button>
         )}
       </form>
+      {onRegister && !needCode && (
+        <p className="mt-6 border-t border-slate-200 pt-4 text-sm text-muted">
+          {t.auth.newCompanyQuestion}{" "}
+          <button type="button" className={link} onClick={onRegister}>
+            {t.auth.newCompany}
+          </button>
+        </p>
+      )}
     </AuthShell>
   );
 }
 
 // ---------- first run: the first organization and its manager ----------
 
-export function FirstRun({ status }: { status: FirstRunStatus }) {
+/** The first registration while the system is empty, or (`further`) a further company from the sign-in screen. */
+export function FirstRun({ status, further = false, onBack }: { status: FirstRunStatus; further?: boolean; onBack?: () => void }) {
   const { t, locale } = useI18n();
   const errorText = useErrorText();
   const client = useQueryClient();
@@ -169,7 +184,8 @@ export function FirstRun({ status }: { status: FirstRunStatus }) {
       if (form.password.length < status.passwordMinLength) throw new Error("password_too_short");
       if (form.password !== form.confirm) throw new Error("passwords_differ");
       const { confirm: _confirm, setupCode, ...rest } = form;
-      return registerFirst({ ...rest, language: locale, setupCode: status.codeRequired ? setupCode : undefined });
+      const body = { ...rest, language: locale, setupCode: status.codeRequired ? setupCode : undefined };
+      return further ? registerOrganization(body) : registerFirst(body);
     },
     onSuccess: (me) => client.setQueryData(ME_KEY, me),
     onError: (e) => {
@@ -179,7 +195,7 @@ export function FirstRun({ status }: { status: FirstRunStatus }) {
   });
 
   return (
-    <AuthShell title={t.auth.firstRunTitle} intro={<p>{t.auth.firstRunIntro}</p>}>
+    <AuthShell title={further ? t.auth.newCompanyTitle : t.auth.firstRunTitle} intro={<p>{further ? t.auth.newCompanyIntro : t.auth.firstRunIntro}</p>}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -209,6 +225,11 @@ export function FirstRun({ status }: { status: FirstRunStatus }) {
         <button type="submit" className={primary} disabled={submit.isPending}>
           {submit.isPending ? t.auth.registering : t.auth.register}
         </button>
+        {onBack && (
+          <button type="button" className={`${link} block text-sm`} onClick={onBack}>
+            {t.auth.backToSignIn}
+          </button>
+        )}
       </form>
     </AuthShell>
   );

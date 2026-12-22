@@ -75,6 +75,7 @@ class Me(Api):
 
 class FirstRunStatus(Api):
     available: bool  # the system is empty and registration from the browser is allowed
+    registration: bool  # a further organization may be registered from the sign-in screen
     code_required: bool
     password_min_length: int
 

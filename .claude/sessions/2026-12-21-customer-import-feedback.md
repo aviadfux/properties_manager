@@ -64,3 +64,23 @@
 ## Next
 - Removing an ownership from the screens (the API has it; the property page does not show ownership ids yet).
 - Erasing personal details on a privacy request, once the retention periods are decided.
+
+# 2026-12-22 (later): password, and more companies
+
+## Asked
+- The user forgot their password. `app.cli set-password` said "No such user": the live system's only account has a different email (one starting with "l") than the user's local account. Next step is theirs: reset that email if it is theirs, or add their own user to the company (`create-user`).
+- The user wants to register more companies, and accepts registration from the sign-in screen.
+
+## Built
+- Migration 0008: `create_organization(...)`, SECURITY DEFINER like the first-run function: a new organization and its managing director; an email that already has an account is refused (`email_taken`).
+- `POST /api/auth/register`, same setup code and rate limit as the first registration; `GET /api/auth/first-run` gains `registration`.
+- Sign-in screen: "Register a new company" opens the registration form (back link to sign-in). Hebrew and English.
+- Also: CI skips Pillow advisory CVE-2026-137940 (no fix exists, ImageMath never used; `tests/test_dependencies.py`). PR #1 merged; the live server checked (health, new delete route, new screens).
+
+## Verified
+- API: ruff clean; pytest 348 passed. Admin: tsc clean; vitest 365 passed.
+- Not verified: registering on the live server; it needs `FIRST_RUN_CODE` set in Render's settings.
+
+## Next
+- One user in several companies (switching companies) is not supported: one email, one company.
+- "Forgot password?" by email, once Brevo is connected.

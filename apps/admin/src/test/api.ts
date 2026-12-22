@@ -15,7 +15,7 @@ type Reply = [status: number, body?: unknown];
 type Handler = (body: Record<string, string> | undefined) => Reply;
 
 function initialState() {
-  return { me: SIGNED_IN as Me | null, firstRunAvailable: false, codeRequired: false };
+  return { me: SIGNED_IN as Me | null, firstRunAvailable: false, registration: false, codeRequired: false };
 }
 
 export const apiMock = {
@@ -39,7 +39,7 @@ export const apiMock = {
     const s = this.state;
     const table: Record<string, Handler> = {
       "GET /api/auth/me": () => (s.me ? [200, s.me] : [401, { detail: "not_signed_in" }]),
-      "GET /api/auth/first-run": () => [200, { available: s.firstRunAvailable, codeRequired: s.codeRequired, passwordMinLength: 12 }],
+      "GET /api/auth/first-run": () => [200, { available: s.firstRunAvailable, registration: s.registration, codeRequired: s.codeRequired, passwordMinLength: 12 }],
       "POST /api/auth/logout": () => {
         s.me = null;
         return [204];

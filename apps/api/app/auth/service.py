@@ -186,14 +186,14 @@ def first_run_available(db: Session) -> bool:
     return bool(db.scalar(text("SELECT is_first_run()")))
 
 
-def first_run(
-    db: Session, *, organization_name: str, language: str, name: str, email: str, password: str, setup_code: str | None, ip: str
-) -> tuple[str, User]:
-    """Creates the first organization and its managing director, and signs them in.
+def registration_available() -> bool:
+    """A new organization may be registered from the browser: always on one's own computer, on a server
+    only when a setup code is configured (and then only with it)."""
+    s = get_settings()
+    return not (s.first_run_code_required and not s.first_run_code)
 
-    Returns (session token, user). 2FA is not set up yet: the session can only set it up.
-    Works only while there are no users and no organizations (checked again, under a lock, in the database).
-    """
+
+def _check_setup_code(db: Session, setup_code: str | None, ip: str) -> None:
     s = get_settings()
     keys = [crypto.blind_index(f"first-run-ip:{ip}")]
     _check_throttle(db, keys)
@@ -203,7 +203,47 @@ def first_run(
         if not (setup_code and hmac.compare_digest(setup_code.encode(), s.first_run_code.encode())):
             _record_failure(keys)
             raise AuthError("invalid_setup_code", status=403)
-    if len(password) < s.password_min_length:
+
+
+def register_organization(
+    db: Session, *, organization_name: str, language: str, name: str, email: str, password: str, setup_code: str | None, ip: str
+) -> tuple[str, User]:
+    """A further organization and its managing director, signed in; 2FA is set up next.
+
+    Needs the same setup code as the first registration on a server. The new organization starts empty
+    and sees nothing of the others (row-level security). An email that already has an account is refused.
+    """
+    _check_setup_code(db, setup_code, ip)
+    if len(password) < get_settings().password_min_length:
+        raise AuthError("password_too_short", status=422)
+    try:
+        org_id, user_id = db.execute(
+            text("SELECT * FROM create_organization(:org, :lang, :name, :email, :hash)"),
+            {"org": organization_name, "lang": language, "name": name, "email": email.strip().lower(), "hash": passwords.hash_password(password)},
+        ).one()
+    except DBAPIError as e:
+        if getattr(e.orig, "sqlstate", None) == "P0001":
+            raise AuthError("email_taken", status=409) from None
+        raise
+
+    set_context(db, organization_id=org_id, user_id=user_id)
+    user = db.get(User, user_id)
+    assert user is not None  # noqa: S101 - created a moment ago in this transaction
+    token = _new_session(db, user, org_id, mfa_verified=False)
+    audit.record(db, organization_id=org_id, actor_user_id=user_id, action="auth.register_organization")
+    return token, user
+
+
+def first_run(
+    db: Session, *, organization_name: str, language: str, name: str, email: str, password: str, setup_code: str | None, ip: str
+) -> tuple[str, User]:
+    """Creates the first organization and its managing director, and signs them in.
+
+    Returns (session token, user). 2FA is not set up yet: the session can only set it up.
+    Works only while there are no users and no organizations (checked again, under a lock, in the database).
+    """
+    _check_setup_code(db, setup_code, ip)
+    if len(password) < get_settings().password_min_length:
         raise AuthError("password_too_short", status=422)
 
     try:

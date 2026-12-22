@@ -21,7 +21,7 @@ def _count(table: str) -> int:
 
 def test_offered_only_while_the_system_is_empty(anonymous, make_org, make_person):
     status = anonymous.get("/api/auth/first-run").json()
-    assert status == {"available": True, "codeRequired": False, "passwordMinLength": 12}
+    assert status == {"available": True, "registration": True, "codeRequired": False, "passwordMinLength": 12}
 
     make_person(make_org())
     assert anonymous.get("/api/auth/first-run").json()["available"] is False
@@ -97,7 +97,7 @@ def test_on_a_server_it_is_off_unless_a_setup_code_is_configured(anonymous, on_a
 
 def test_on_a_server_the_setup_code_is_required(anonymous, on_a_server, monkeypatch):
     monkeypatch.setattr(on_a_server, "first_run_code", "sample-setup-code")
-    assert anonymous.get("/api/auth/first-run").json() == {"available": True, "codeRequired": True, "passwordMinLength": 12}
+    assert anonymous.get("/api/auth/first-run").json() == {"available": True, "registration": True, "codeRequired": True, "passwordMinLength": 12}
     assert anonymous.post("/api/auth/first-run", json=FIRST).json() == {"detail": "invalid_setup_code"}
     assert anonymous.post("/api/auth/first-run", json={**FIRST, "setupCode": "wrong"}).json() == {"detail": "invalid_setup_code"}
     assert anonymous.post("/api/auth/first-run", json={**FIRST, "setupCode": "sample-setup-code"}).status_code == 200
