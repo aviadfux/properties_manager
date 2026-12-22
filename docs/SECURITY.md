@@ -91,6 +91,7 @@ The repository is **public**.
 - No real data, ever: sample and test data are fictitious (`example.com` emails, invented names and numbers). Real documents stay outside the repository; `.gitignore` excludes `private/`, `*.docx`, `*.pdf`, `*.xlsx` and redacted copies.
 - No secrets: `.env` files are ignored; keys live in the secret manager. CI scans the whole history for keys and passwords (gitleaks) on every push.
 - Dependencies: exact versions, a lock file, `npm audit` (high and critical) in CI for both apps. Prefer the platform over a new library when the job is small (the Word reader and writer use the browser's built-in decompression instead of a zip library).
+- Python libraries: `pip-audit` in CI for the libraries the API runs with. One advisory is skipped, by its ID: CVE-2026-137940, a crash in Pillow's `ImageMath` divide and modulo, which has no fixed release (13.0.0 is the newest, and older versions have it too). The API never uses `ImageMath`, and `tests/test_dependencies.py` fails if it ever does. Remove the skip in `.github/workflows/ci.yml` as soon as Pillow releases a fix.
 - Every change runs the security tests (`src/security/sensitive.test.ts`, the agreement import tests).
 
 ## 6. Working with AI coding assistants
