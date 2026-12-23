@@ -6,7 +6,7 @@ import { SensitiveValue } from "@/components/Sensitive";
 import { Badge, Card, Empty, EntityLink, Fields, Loaded, PageHeader, Table, Td, type Tone } from "@/components/ui";
 import { ActionError } from "@/components/form";
 import { DeleteButton } from "@/components/DeleteButton";
-import { extractAgreement, normalizePhone, splitAddress, type AgreementExtract, type Found } from "@/data/agreements";
+import { extractAgreement, normalizePhone, splitAddress, type AgreementExtract, type Found, type PropertyDetails } from "@/data/agreements";
 import { compareWithRecord, hasErrors, type Check } from "@/data/checks";
 import { DocumentError, readDocumentFile, type DocumentProblem, type FileText } from "@/data/documents";
 import { ScanNotice } from "@/components/ScanNotice";
@@ -500,13 +500,26 @@ function Source({ found }: { found?: Found<unknown> }) {
 }
 
 /** A property the document names that is not in the system, as it will be added (the person may change it). */
-type NewPlace = { add: boolean; kind: PropertyKind; address: string; city: string; unit: string; block: string; parcel: string };
-const PLACE_FIELDS = ["address", "city", "unit", "block", "parcel"] as const;
+type NewPlace = { add: boolean; kind: PropertyKind; address: string; city: string; unit: string; floor: string; rooms: string; block: string; parcel: string };
+const PLACE_FIELDS = ["address", "city", "unit", "floor", "rooms", "block", "parcel"] as const;
 
-function newPlace(text: string): NewPlace {
+function newPlace(text: string, details: PropertyDetails = {}): NewPlace {
   const parts = splitAddress(text);
-  return { add: true, kind: "apartment", address: parts.address ?? "", city: parts.city ?? "", unit: parts.unit ?? "", block: parts.block ?? "", parcel: parts.parcel ?? "" };
+  return {
+    add: true,
+    kind: "apartment",
+    address: parts.address ?? "",
+    city: parts.city ?? "",
+    unit: parts.unit ?? "",
+    floor: details.floor ? String(details.floor.value) : "",
+    rooms: details.rooms ? String(details.rooms.value) : "",
+    block: parts.block ?? "",
+    parcel: parts.parcel ?? "",
+  };
 }
+
+/** A number typed in a form, or nothing when the field is empty or not a number. */
+const optNumber = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
 
 function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; text: string; fileName?: string }) {
   const { t, fmt } = useI18n();
@@ -552,8 +565,9 @@ function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; 
   const propertyIds = [...new Set((places.data ?? []).flatMap((m) => (m.property && !excluded.includes(m.property.id) ? [m.property.id] : [])))];
   // An address not in the system is added as a new property unless the person unticks it.
   const [edited, setEdited] = useState<Record<string, NewPlace>>({});
-  const place = (text: string) => edited[text] ?? newPlace(text);
-  const setPlace = (text: string, patch: Partial<NewPlace>) => setEdited((e) => ({ ...e, [text]: { ...(e[text] ?? newPlace(text)), ...patch } }));
+  const detailsOf = (text: string) => extract.propertyDetails[extract.properties.findIndex((p) => p.value === text)];
+  const place = (text: string) => edited[text] ?? newPlace(text, detailsOf(text));
+  const setPlace = (text: string, patch: Partial<NewPlace>) => setEdited((e) => ({ ...e, [text]: { ...place(text), ...patch } }));
   const opt = (v: string) => v.trim() || undefined;
   const seen = new Set<string>();
   // In the document's order: the properties found in the system, and the new ones.
@@ -565,7 +579,20 @@ function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; 
     }
     const p = place(m.text);
     if (!p.add) return [];
-    return [{ new: { kind: p.kind, address: p.address.trim(), city: p.city.trim(), unit: opt(p.unit), block: opt(p.block), parcel: opt(p.parcel) } }];
+    return [
+      {
+        new: {
+          kind: p.kind,
+          address: p.address.trim(),
+          city: p.city.trim(),
+          unit: opt(p.unit),
+          floor: optNumber(p.floor),
+          rooms: optNumber(p.rooms),
+          block: opt(p.block),
+          parcel: opt(p.parcel),
+        },
+      },
+    ];
   });
 
   const importInput = {
@@ -752,6 +779,7 @@ function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; 
                               id={`np-${i}-${k}`}
                               className={input}
                               required={k === "address" || k === "city"}
+                              inputMode={k === "floor" || k === "rooms" ? "decimal" : undefined}
                               value={place(m.text)[k]}
                               onChange={(e) => setPlace(m.text, { [k]: e.target.value })}
                             />

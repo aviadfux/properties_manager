@@ -85,7 +85,7 @@ const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fro
 
 it("exports what the screens read from agreements, for the API's tests", async () => {
   vi.resetModules();
-  const { extractAgreement, splitAddress } = await import("./agreements");
+  const { detailsIn, extractAgreement, splitAddress } = await import("./agreements");
   const { getFormValues, listAgreements } = await import("./api");
   const { readDocxText, writeDocx } = await import("./docx");
   const { decodeText } = await import("./documents");
@@ -116,6 +116,19 @@ it("exports what the screens read from agreements, for the API's tests", async (
         .flatMap((text) => extractAgreement(text, own).properties.map((p) => p.value))
         .concat(["הרצל 12 ברמת גן (גוש 6123, חלקה 45)", "Herzl 10, apartment 3, Tel Aviv", "דירה 4 ברחוב התמר 9"])
         .map((line) => [line, splitAddress(line)]),
+    ),
+    // Floor and rooms as sentences state them.
+    details: Object.fromEntries(
+      [
+        "דירת מגורים מס' 34 בת 2 חדרים, קומה חמישית",
+        "דירה בת 3.5 חדרים בקומה 2",
+        "דירת 4 חד' בקומת קרקע",
+        "קומה: -1, חדרים: 5",
+        "Floor: 3, Rooms: 4",
+        "a 3 room apartment on floor 12",
+        "קומה 12 מתוך 20 ו-120 מ\"ר",
+        "הרצל 12, רמת גן",
+      ].map((line) => [line, detailsIn(line)]),
     ),
     // Hebrew in Windows-1255 (older programs) and UTF-16, as uploaded text files.
     decoded: {

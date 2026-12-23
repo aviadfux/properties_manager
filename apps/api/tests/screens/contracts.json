@@ -64,6 +64,7 @@
           }
         },
         "properties": [],
+        "propertyDetails": [],
         "warnings": []
       }
     },
@@ -90,6 +91,7 @@
         },
         "terms": {},
         "properties": [],
+        "propertyDetails": [],
         "warnings": [
           "no_start"
         ]
@@ -124,6 +126,9 @@
             "how": "label"
           }
         ],
+        "propertyDetails": [
+          {}
+        ],
         "warnings": [
           "no_start"
         ]
@@ -157,6 +162,7 @@
         },
         "terms": {},
         "properties": [],
+        "propertyDetails": [],
         "warnings": [
           "no_start"
         ]
@@ -185,6 +191,7 @@
         },
         "terms": {},
         "properties": [],
+        "propertyDetails": [],
         "warnings": [
           "no_start"
         ]
@@ -239,6 +246,7 @@
           }
         },
         "properties": [],
+        "propertyDetails": [],
         "warnings": [
           "multiple_owners",
           "end_before_start",
@@ -275,6 +283,7 @@
           }
         },
         "properties": [],
+        "propertyDetails": [],
         "warnings": [
           "no_start"
         ]
@@ -303,6 +312,7 @@
         },
         "terms": {},
         "properties": [],
+        "propertyDetails": [],
         "warnings": [
           "invalid_tax_id",
           "no_contact",
@@ -380,6 +390,9 @@
             "how": "pattern"
           }
         ],
+        "propertyDetails": [
+          {}
+        ],
         "warnings": []
       }
     },
@@ -427,6 +440,9 @@
             "line": "הואיל\tוהמזמין הינו בעל מלוא הזכויות של דירת מגורים מס' 5 הנמצאת ברחוב הרצל 12 ברמת גן, הידוע כגוש 6123 חלקה 45 (להלן: \"הנכס\");",
             "how": "pattern"
           }
+        ],
+        "propertyDetails": [
+          {}
         ],
         "warnings": [
           "no_name",
@@ -500,6 +516,20 @@
             "how": "pattern"
           }
         ],
+        "propertyDetails": [
+          {
+            "floor": {
+              "value": 5,
+              "line": "הואיל והמזמין הינו בעל מלוא הזכויות הבלעדי של דירת מגורים מס' 34 בת 2 חדרים, קומה חמישית, המצויה ברחוב הדקל 5, חולון, הידועה כגוש 7001 חלקה 23 (להלן: \"הנכס\")",
+              "how": "pattern"
+            },
+            "rooms": {
+              "value": 2,
+              "line": "הואיל והמזמין הינו בעל מלוא הזכויות הבלעדי של דירת מגורים מס' 34 בת 2 חדרים, קומה חמישית, המצויה ברחוב הדקל 5, חולון, הידועה כגוש 7001 חלקה 23 (להלן: \"הנכס\")",
+              "how": "pattern"
+            }
+          }
+        ],
         "warnings": []
       }
     },
@@ -531,6 +561,7 @@
         },
         "terms": {},
         "properties": [],
+        "propertyDetails": [],
         "warnings": [
           "no_contact",
           "no_start"
@@ -560,6 +591,7 @@
         },
         "terms": {},
         "properties": [],
+        "propertyDetails": [],
         "warnings": [
           "no_contact",
           "no_start"
@@ -636,6 +668,10 @@
             "how": "pattern"
           }
         ],
+        "propertyDetails": [
+          {},
+          {}
+        ],
         "warnings": []
       }
     },
@@ -704,6 +740,9 @@
             "how": "label"
           }
         ],
+        "propertyDetails": [
+          {}
+        ],
         "warnings": []
       }
     },
@@ -771,6 +810,9 @@
             "line": "- בן יהודה 40 / 12, תל אביב (block 6906, parcel 30)",
             "how": "label"
           }
+        ],
+        "propertyDetails": [
+          {}
         ],
         "warnings": []
       }
@@ -855,6 +897,10 @@
             "how": "label"
           }
         ],
+        "propertyDetails": [
+          {},
+          {}
+        ],
         "warnings": []
       }
     },
@@ -937,6 +983,10 @@
             "line": "- ויצמן 31 / 14, כפר סבא",
             "how": "label"
           }
+        ],
+        "propertyDetails": [
+          {},
+          {}
         ],
         "warnings": []
       }
@@ -1021,6 +1071,10 @@
             "how": "label"
           }
         ],
+        "propertyDetails": [
+          {},
+          {}
+        ],
         "warnings": []
       }
     },
@@ -1103,6 +1157,10 @@
             "line": "- קריית המלאכה, ראש העין",
             "how": "label"
           }
+        ],
+        "propertyDetails": [
+          {},
+          {}
         ],
         "warnings": []
       }
@@ -1192,6 +1250,10 @@
             "how": "label"
           }
         ],
+        "propertyDetails": [
+          {},
+          {}
+        ],
         "warnings": []
       }
     },
@@ -1279,6 +1341,10 @@
             "line": "- ביאליק 17 / 2, רמת גן (block 6124, parcel 112)",
             "how": "label"
           }
+        ],
+        "propertyDetails": [
+          {},
+          {}
         ],
         "warnings": []
       }
@@ -1424,6 +1490,36 @@
       "unit": "4",
       "address": "ברחוב התמר 9"
     }
+  },
+  "details": {
+    "דירת מגורים מס' 34 בת 2 חדרים, קומה חמישית": {
+      "floor": 5,
+      "rooms": 2
+    },
+    "דירה בת 3.5 חדרים בקומה 2": {
+      "floor": 2,
+      "rooms": 3.5
+    },
+    "דירת 4 חד' בקומת קרקע": {
+      "floor": 0,
+      "rooms": 4
+    },
+    "קומה: -1, חדרים: 5": {
+      "floor": -1,
+      "rooms": 5
+    },
+    "Floor: 3, Rooms: 4": {
+      "floor": 3,
+      "rooms": 4
+    },
+    "a 3 room apartment on floor 12": {
+      "floor": 12,
+      "rooms": 3
+    },
+    "קומה 12 מתוך 20 ו-120 מ\"ר": {
+      "floor": 12
+    },
+    "הרצל 12, רמת גן": {}
   },
   "decoded": {
     "windows1255": {

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from app.core.contracts import detect_kind, extract_agreement, extract_lease, split_address
+from app.core.contracts import details_in, detect_kind, extract_agreement, extract_lease, split_address
 from app.core.documents import DocumentError, decode_text, read_document, read_docx_text
 from tests.doc_maker import make_doc
 
@@ -30,6 +30,7 @@ def as_screens(x: dict) -> dict:
         "customer": {_camel(k): v for k, v in x["customer"].items()},
         "terms": {_camel(k): v for k, v in x["terms"].items()},
         "properties": x["properties"],
+        "propertyDetails": x["property_details"],
         "warnings": x["warnings"],
     }
 
@@ -131,6 +132,11 @@ def test_co_owners_are_read_with_their_details():
     x = extract_agreement(SCREENS["extracts"]["co_owners"]["text"], OWN)
     assert x["customer"]["name"]["value"] == "אבי פרץ"
     assert [(o["name"]["value"], o["tax_id"]["value"]) for o in x["co_owners"]] == [("רחל פרץ", "207654328")]
+
+
+@pytest.mark.parametrize("line", list(SCREENS["details"]))
+def test_floor_and_rooms_read_as_the_screens_read_them(line):
+    assert details_in(line) == SCREENS["details"][line]
 
 
 @pytest.mark.parametrize("line", list(SCREENS["splits"]))
@@ -252,3 +258,11 @@ def test_which_kind_of_contract():
     assert detect_kind(LEASE_LABELED) == "lease" and detect_kind(LEASE_BLOCKS) == "lease"
     for case in SCREENS["extracts"].values():
         assert detect_kind(case["text"]) == "agreement"
+
+
+def test_an_agreement_reads_each_propertys_floor_and_rooms_from_its_own_sentence():
+    two = """הואיל והמזמין הינו הבעלים של דירה מס' 4 בת 3 חדרים בקומה 2 ברחוב הרצל 12, רמת גן;
+והואיל והמזמין הינו הבעלים של דירה מס' 9 ברחוב התמר 9, חולון;"""
+    x = extract_agreement(two, OWN)
+    assert len(x["properties"]) == 2
+    assert [{k: v["value"] for k, v in d.items()} for d in x["property_details"]] == [{"floor": 2, "rooms": 3}, {}]

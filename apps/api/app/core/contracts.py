@@ -627,6 +627,7 @@ def extract_agreement(text: str, own: dict[str, str]) -> dict[str, Any]:
             terms["billing_frequency"] = found("quarterly")
 
     properties = _properties(scanned)
+    property_details = _details_per_property(scanned, properties)
     co_owners = _co_owners(scanned, own)
 
     warnings = []
@@ -652,6 +653,7 @@ def extract_agreement(text: str, own: dict[str, str]) -> dict[str, Any]:
         "co_owners": co_owners,
         "terms": terms,
         "properties": properties,
+        "property_details": property_details,  # floor and rooms, one entry per property
         "warnings": warnings,
     }
 
@@ -738,7 +740,7 @@ def extract_lease(text: str, own: dict[str, str]) -> dict[str, Any]:
             terms["end_date"] = _found(end.isoformat(), line.text, "pattern")
 
     properties = _properties(scanned)
-    details = {k: v for k, v in _property_details(scanned).items() if v}
+    details = _property_details(scanned)
 
     warnings = []
     if not tenants:
@@ -782,19 +784,36 @@ FLOOR_WORDS = {
 }  # fmt: skip
 
 
-def _property_details(scanned: Scan) -> dict[str, Found | None]:
-    """Floor and rooms when the contract states them ("קומה 2", "3.5 חדרים", "Rooms: 3")."""
-    floor = rooms = None
+FLOOR = re.compile(rf"(?:קומ[הת]|floor)\s*:?\s*(?:(-?[0-9]{{1,3}})(?![0-9])|({'|'.join(FLOOR_WORDS)})(?![א-ת]))", I)
+ROOMS = re.compile(r"([0-9]{1,2}(?:\.5)?)\s*(?:חדרים|חד['׳]|rooms?)(?![\w])|(?:חדרים|rooms)\s*:\s*([0-9]{1,2}(?:\.5)?)", I)
+
+
+def details_in(text: str) -> dict[str, int | float]:
+    """Floor and rooms a sentence states ("קומה 2", "קומה חמישית", "3.5 חדרים", "Rooms: 3"). The same rules as
+    detailsIn in apps/admin/src/data/agreements.ts."""
+    out: dict[str, int | float] = {}
+    if f := FLOOR.search(text):
+        out["floor"] = int(f.group(1)) if f.group(1) else FLOOR_WORDS[f.group(2)]
+    if r := ROOMS.search(text):
+        out["rooms"] = _number(r.group(1) or r.group(2))
+    return out
+
+
+def _property_details(scanned: Scan) -> dict[str, Found]:
+    """Floor and rooms wherever the contract states them, the first of each, outside the company's own details."""
+    out: dict[str, Found] = {}
     for line in scanned.lines:
-        if line.role == "company":
-            continue
-        f = re.search(rf"(?:קומה|floor)\s*:?\s*(?:(-?[0-9]{{1,3}})(?![0-9])|({'|'.join(FLOOR_WORDS)})(?![א-ת]))", line.text, I)
-        if f and floor is None:
-            floor = _found(int(f.group(1)) if f.group(1) else FLOOR_WORDS[f.group(2)], line.text, "pattern")
-        r = re.search(r"([0-9]{1,2}(?:\.5)?)\s*(?:חדרים|חד['׳]|rooms?)\b|(?:חדרים|rooms)\s*:\s*([0-9]{1,2}(?:\.5)?)", line.text, I)
-        if r and rooms is None:
-            rooms = _found(_number(r.group(1) or r.group(2)), line.text, "pattern")
-    return {"floor": floor, "rooms": rooms}
+        if line.role != "company":
+            for key, value in details_in(line.text).items():
+                out.setdefault(key, _found(value, line.text, "pattern"))
+    return out
+
+
+def _details_per_property(scanned: Scan, properties: list[Found]) -> list[dict[str, Found]]:
+    """Each property's floor and rooms: from the sentence that names it; with one property, also from anywhere
+    else in the contract ("Floor: 3" in the property's section)."""
+    anywhere = _property_details(scanned) if len(properties) == 1 else {}
+    return [{**anywhere, **{k: _found(v, p["line"], "pattern") for k, v in details_in(p["line"]).items()}} for p in properties]
 
 
 # ---------- which kind, and the parts of an address ----------

@@ -911,7 +911,7 @@ export function matchProperties(addresses: string[]): Promise<{ text: string; pr
 }
 
 /** A property created with an import: the parts read from the document, as the person checked them. */
-export type NewProperty = { kind: Property["kind"]; address: string; city: string; unit?: string; floor?: number; block?: string; parcel?: string };
+export type NewProperty = { kind: Property["kind"]; address: string; city: string; unit?: string; floor?: number; rooms?: number; block?: string; parcel?: string };
 /** A property of an imported contract: an existing one, or a new one created with the import. */
 export type PropertyRef = { id: ID; new?: undefined } | { id?: undefined; new: NewProperty };
 

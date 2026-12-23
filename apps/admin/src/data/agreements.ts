@@ -36,8 +36,11 @@ export type AgreementExtract = {
     approvalThresholdMinor?: Found<number>;
   };
   properties: Found[]; // property addresses as written in the document
+  propertyDetails: PropertyDetails[]; // the floor and rooms of each property, in the same order
   warnings: ExtractWarning[];
 };
+
+export type PropertyDetails = { floor?: Found<number>; rooms?: Found<number> };
 
 /** Values of the management company itself, which appear in every agreement and are not the owner's. */
 /** The company's own details, which appear in every contract and are never taken for a party's. Any may be missing. */
@@ -236,6 +239,44 @@ export function parseRegistry(text: string): { block: string; parcel: string } |
   if (m) return { block: m[1], parcel: m[2] };
   const r = /חלקה\s*(\d+)\s*,?\s*ו?ב?גוש\s*(\d+)/.exec(text) ?? /parcel\s*(\d+)\s*,?\s*(?:in\s+)?block\s*(\d+)/i.exec(text);
   return r ? { block: r[2], parcel: r[1] } : undefined;
+}
+
+const FLOOR_WORDS: Record<string, number> = {
+  קרקע: 0, ראשונה: 1, שנייה: 2, שניה: 2, שלישית: 3, רביעית: 4, חמישית: 5, שישית: 6, שביעית: 7, שמינית: 8, תשיעית: 9, עשירית: 10,
+};
+const FLOOR = new RegExp(`(?:קומ[הת]|floor)\\s*:?\\s*(?:(-?[0-9]{1,3})(?![0-9])|(${Object.keys(FLOOR_WORDS).join("|")})(?![א-ת]))`, "i");
+const ROOMS = /([0-9]{1,2}(?:\.5)?)\s*(?:חדרים|חד['׳]|rooms?)(?![\wא-ת])|(?:חדרים|rooms)\s*:\s*([0-9]{1,2}(?:\.5)?)/i;
+
+/**
+ * Floor and rooms a sentence states ("קומה 2", "קומה חמישית", "3.5 חדרים", "Rooms: 3"). The same rules as
+ * details_in in apps/api/app/core/contracts.py.
+ */
+export function detailsIn(text: string): { floor?: number; rooms?: number } {
+  const out: { floor?: number; rooms?: number } = {};
+  const f = FLOOR.exec(text);
+  if (f) out.floor = f[1] ? Number(f[1]) : FLOOR_WORDS[f[2]];
+  const r = ROOMS.exec(text);
+  if (r) out.rooms = Number(r[1] ?? r[2]);
+  return out;
+}
+
+/** Each property's floor and rooms: from the sentence that names it; with one property, also from anywhere else. */
+function detailsPerProperty(lines: Line[], properties: Found[]): PropertyDetails[] {
+  const anywhere: PropertyDetails = {};
+  if (properties.length === 1) {
+    for (const l of lines.filter((x) => x.role !== "company")) {
+      const d = detailsIn(l.text);
+      if (d.floor !== undefined) anywhere.floor ??= { value: d.floor, line: l.text, how: "pattern" };
+      if (d.rooms !== undefined) anywhere.rooms ??= { value: d.rooms, line: l.text, how: "pattern" };
+    }
+  }
+  return properties.map((p) => {
+    const d = detailsIn(p.line);
+    const out: PropertyDetails = { ...anywhere };
+    if (d.floor !== undefined) out.floor = { value: d.floor, line: p.line, how: "pattern" };
+    if (d.rooms !== undefined) out.rooms = { value: d.rooms, line: p.line, how: "pattern" };
+    return out;
+  });
 }
 
 export type AddressParts = { address?: string; city?: string; unit?: string; block?: string; parcel?: string };
@@ -550,6 +591,7 @@ export function extractAgreement(text: string, own: OwnValues): AgreementExtract
     customer: { kind, name, taxId, phone, email, billingAddress },
     terms,
     properties,
+    propertyDetails: detailsPerProperty(lines, properties),
     warnings,
   };
 }

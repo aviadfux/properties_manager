@@ -52,7 +52,7 @@ def test_a_management_agreement_imports_its_owner_property_and_fee(demo, name):
         "billingAddress": "יוסי בנאי 76 ראש העין",
     }
     [prop] = agreement["properties"]
-    assert prop["parts"] == {"address": "הנמל 5", "city": "אשקלון", "unit": "516", "block": "6095", "parcel": "136"}
+    assert prop["parts"] == {"address": "הנמל 5", "city": "אשקלון", "unit": "516", "block": "6095", "parcel": "136", "floor": 5, "rooms": 2}
     assert _values(agreement["terms"]) == {
         "startDate": "2026-10-16",
         "feeModel": "percent_with_minimum",
