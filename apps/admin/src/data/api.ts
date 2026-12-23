@@ -371,14 +371,15 @@ function removeUnused<T extends { id: ID }>(rows: T[], id: ID, uses: [UsedBy, bo
 const inIssues = (type: "customer" | "tenant", id: ID) =>
   db.issues.some((i) => i.reporter.type === type && i.reporter.id === id) || db.issueEvents.some((e) => e.actor.type === type && e.actor.id === id);
 
-export function deleteCustomer(id: ID): Promise<void> {
-  return removeUnused(db.customers, id, [
-    ["ownerships", db.ownerships.some((o) => o.customerId === id)],
+/** Their ownerships go with them, as a property's do: the properties stay, without this owner. */
+export async function deleteCustomer(id: ID): Promise<void> {
+  await removeUnused(db.customers, id, [
     ["issues", db.issues.some((i) => i.customerId === id) || inIssues("customer", id)],
     ["management_agreements", db.agreements.some((a) => a.customerId === id)],
     ["payment_requests", db.paymentRequests.some((r) => r.customerId === id)],
     ["outgoing_messages", db.outgoingMessages.some((m) => m.customerId === id)],
   ]);
+  for (let i = db.ownerships.length - 1; i >= 0; i--) if (db.ownerships[i].customerId === id) db.ownerships.splice(i, 1);
 }
 
 /** Its ownerships go with it: without the property they say nothing. */
@@ -402,6 +403,11 @@ export function deleteTenant(id: ID): Promise<void> {
 
 export function deleteLease(id: ID): Promise<void> {
   return removeUnused(db.leases, id, []);
+}
+
+/** Its property list goes with it (it is kept on the agreement here); the customer and the properties stay. */
+export function deleteAgreement(id: ID): Promise<void> {
+  return removeUnused(db.agreements, id, []);
 }
 
 export type IssueFilter = { status?: "open" | "closed" | "all" | IssueStatus; urgency?: Urgency; customerId?: ID; propertyId?: ID; q?: string };

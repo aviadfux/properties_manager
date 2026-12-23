@@ -24,7 +24,7 @@ from app.core.imports import Imports, equal_shares
 from app.db.models import AgreementProperty, AgreementSource, Customer, ManagementAgreement, Ownership, Property
 from app.numbering import next_number
 from app.permissions import Permission, allowed
-from app.routers.common import get_or_404, record
+from app.routers.common import delete_unused, get_or_404, record
 from app.routers.customers import _refuse_duplicate
 from app.schemas import (
     AgreementImportIn,
@@ -184,6 +184,13 @@ def sign_agreement(agreement_id: uuid.UUID, body: SignIn, ctx: Ctx = Depends(req
     record(ctx, "agreement.sign", "agreement", a.id, ["signed_at"])
     ctx.db.flush()
     return _row(ctx, a.id)
+
+
+@router.delete("/{agreement_id}", status_code=204)
+def delete_agreement(agreement_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.agreements_write))) -> None:
+    """An agreement entered or imported by mistake. Its property list goes with it; the customer and
+    the properties stay. An agreement that really ended keeps its end date instead."""
+    delete_unused(ctx, get_or_404(ctx, ManagementAgreement, agreement_id), "agreement", along=((AgreementProperty.agreement_id, None),))
 
 
 # ---------- importing an existing agreement ----------

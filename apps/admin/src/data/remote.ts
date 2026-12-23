@@ -52,6 +52,7 @@ export const deleteCustomer = (id: ID) => remove(`/customers/${id}`);
 export const deleteProperty = (id: ID) => remove(`/properties/${id}`);
 export const deleteTenant = (id: ID) => remove(`/tenants/${id}`);
 export const deleteLease = (id: ID) => remove(`/leases/${id}`);
+export const deleteAgreement = (id: ID) => remove(`/agreements/${id}`);
 
 export async function revealCustomerTaxId(id: ID): Promise<string | undefined> {
   const r = await post<{ taxId: string | null }>(`/customers/${id}/reveal-tax-id`);

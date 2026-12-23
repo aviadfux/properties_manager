@@ -111,3 +111,16 @@
   - The demo data layer creates properties and ownership as the server does, and warns `new_property_exists` like it.
   - Texts in both languages; SPEC en/he updated.
 - Verified: API 398 passed + 1 xfail, admin 366, tsc and ruff clean.
+
+## Deleting agreements; a customer takes their ownerships (2026-12-23)
+
+- Asked: let the user remove owners, agreements, properties and tenants.
+- Customers, properties, tenants and leases already had delete (PR #1); agreements did not.
+- Built:
+  - `DELETE /api/agreements/{id}` (Managing Director only), which removes the agreement's property list with it.
+  - A Delete button on the agreement page.
+  - Deleting a customer now also deletes their ownerships, as a property's delete already did; the properties stay.
+  - `delete_unused(..., along=...)` in `app/routers/common.py` carries this; property delete uses it too.
+  - The "still in use" message now says to delete those records first if they were also mistakes.
+- So a wrong import is undone by deleting: the agreement, then the customer, then the added property.
+- Verified: API and admin tests (new tests in `tests/test_deleting.py`, `api.test.ts`, `app.test.tsx`).
