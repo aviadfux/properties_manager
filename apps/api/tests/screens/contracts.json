@@ -1318,6 +1318,113 @@
       "text": "# Property Management Agreement\nAgreement no.: 3001 · Made and signed on 5 Nov 2026\nBetween\nעוגן ניהול נכסים, company no. 515999990\nof רחוב הדוגמה 1, תל אביב\n(hereinafter: \"the Management Company\") of the one part\nAnd\nיוסי כהן, ID / company no. 034827139\nof הגפן 3, רמת גן\nTel.: 052-123-4567\nEmail: yossi@example.com\n(hereinafter, jointly and severally: \"the Owner\") of the other part\nWhereas the Owner holds the rights in the properties listed in Appendix A (the \"Properties\");\nAnd whereas the Owner wishes the Management Company to manage the Properties on the Owner's behalf, and the Management Company agrees, as set out in this agreement;\nNow therefore the parties agree as follows:\n## 1. Preamble\n• The preamble and the appendices form an integral part of this agreement. Headings are for convenience only.\n## 2. Declarations\n• The Owner declares that the Owner holds the rights in the Properties and will cooperate with the Management Company as needed to manage them.\n• The Owner knows that some work will be done by outside professionals, at the Owner's expense and with the Owner's prior approval.\n• The Management Company declares that it has the knowledge and staff required, and will act diligently and professionally to protect the Owner's rights.\n## 3. Appointment\n• The Owner appoints the Management Company as the sole manager of the Properties for the term of this agreement, and authorizes it to collect rent and other payments on the Owner's behalf, to let the Properties, and to act to carry out this agreement.\n## 4. Term\n• This agreement is for at least 12 months from its start, and does not end before the current tenant's lease ends.\n• At the end of the term it renews automatically for one more year each time, unless a party gives written notice at least 3 months in advance that it does not wish to renew.\n• The Management Company may end this agreement at once if the Owner does not pay an amount due within 14 days of a written demand, or breaches this agreement and does not remedy the breach within 14 days.\n## 5. Management services\n• Finding and checking tenants, and checking their guarantors.\n• Drawing up leases, and move-in and move-out reports recording the condition of the property.\n• Collecting rent, building fees and securities, monitoring compliance with the leases, and ongoing contact with tenants.\n• Notifying the authorities (municipality, electricity, water) of changes of occupant.\n• Handling defects through professionals, with the Owner's prior approval; the Owner may choose professionals of the Owner's own. Work costing the Owner more than the approval threshold in Appendix A is done only with the Owner's consent.\n• Legal representation is not included in the management services and, if needed, is agreed separately.\n## 6. Management fee\n• The Owner pays the Management Company the management fee set out in Appendix A. The fee is the entire consideration for the management services.\n• Costs of professionals are paid by the Owner directly to the professional, under a quote approved in advance.\n• Reporting to the tax authorities is not included in the fee and is the Owner's responsibility.\n## 7. General\n• The parties are client and independent contractor; there is no employer–employee relationship.\n• The Management Company will not assign its rights under this agreement without the Owner's prior written consent.\n• Any change to this agreement must be in writing. Notices are sent to the addresses in the preamble.\n• The Owner's personal details are used only to carry out this agreement and are kept in line with privacy law.\n## Appendix A – Agreement details\n### The owner\nName: יוסי כהן\nID / company no.: 034827139\nPhone: 052-123-4567\nEmail: yossi@example.com\nAddress: הגפן 3, רמת גן\n### Managed properties\n• הרצל 12 / 5, רמת גן (block 6123, parcel 45)\n• ביאליק 17 / 2, רמת גן (block 6124, parcel 112)\n### Terms\nTerm: 01/03/2023 – no end date\nManagement fee: 8.5% of the rent or ₪400 per month, whichever is higher plus VAT\nBilling: at the start of each quarter\nOwner approval threshold: ₪1,500\n\nThe Owner: ______________      The Management Company: ______________"
     }
   },
+  "splits": {
+    "Herzl 12 / 5, Ramat Gan": {
+      "unit": "5",
+      "address": "Herzl 12",
+      "city": "Ramat Gan"
+    },
+    "הרצל 12 ברמת גן, דירה 5 (גוש 6123, חלקה 45)": {
+      "block": "6123",
+      "parcel": "45",
+      "unit": "5",
+      "address": "הרצל 12",
+      "city": "רמת גן"
+    },
+    "הדקל 5, חולון, דירה 34 (גוש 7001, חלקה 23)": {
+      "block": "7001",
+      "parcel": "23",
+      "unit": "34",
+      "address": "הדקל 5",
+      "city": "חולון"
+    },
+    "12 Rothschild Blvd, Tel Aviv, phone +972-50-345-6789.": {
+      "address": "12 Rothschild Blvd, Tel Aviv",
+      "city": "phone +972-50-345-6789."
+    },
+    "Weizmann 31 / 14, Kfar Saba (גוש 6550, חלקה 12)": {
+      "block": "6550",
+      "parcel": "12",
+      "unit": "14",
+      "address": "Weizmann 31",
+      "city": "Kfar Saba"
+    },
+    "בן יהודה 40 / 12, תל אביב (גוש 6906, חלקה 30)": {
+      "block": "6906",
+      "parcel": "30",
+      "unit": "12",
+      "address": "בן יהודה 40",
+      "city": "תל אביב"
+    },
+    "בן יהודה 40 / 12, תל אביב (block 6906, parcel 30)": {
+      "block": "6906",
+      "parcel": "30",
+      "unit": "12",
+      "address": "בן יהודה 40",
+      "city": "תל אביב"
+    },
+    "סוקולוב 55, הרצליה": {
+      "address": "סוקולוב 55",
+      "city": "הרצליה"
+    },
+    "ויצמן 31 / 14, כפר סבא": {
+      "unit": "14",
+      "address": "ויצמן 31",
+      "city": "כפר סבא"
+    },
+    "דרך מנחם בגין 132 / 1804, תל אביב": {
+      "unit": "1804",
+      "address": "דרך מנחם בגין 132",
+      "city": "תל אביב"
+    },
+    "קריית המלאכה, ראש העין": {
+      "address": "קריית המלאכה",
+      "city": "ראש העין"
+    },
+    "הרצל 12 / 5, רמת גן (גוש 6123, חלקה 45)": {
+      "block": "6123",
+      "parcel": "45",
+      "unit": "5",
+      "address": "הרצל 12",
+      "city": "רמת גן"
+    },
+    "ביאליק 17 / 2, רמת גן (גוש 6124, חלקה 112)": {
+      "block": "6124",
+      "parcel": "112",
+      "unit": "2",
+      "address": "ביאליק 17",
+      "city": "רמת גן"
+    },
+    "הרצל 12 / 5, רמת גן (block 6123, parcel 45)": {
+      "block": "6123",
+      "parcel": "45",
+      "unit": "5",
+      "address": "הרצל 12",
+      "city": "רמת גן"
+    },
+    "ביאליק 17 / 2, רמת גן (block 6124, parcel 112)": {
+      "block": "6124",
+      "parcel": "112",
+      "unit": "2",
+      "address": "ביאליק 17",
+      "city": "רמת גן"
+    },
+    "הרצל 12 ברמת גן (גוש 6123, חלקה 45)": {
+      "block": "6123",
+      "parcel": "45",
+      "address": "הרצל 12",
+      "city": "רמת גן"
+    },
+    "Herzl 10, apartment 3, Tel Aviv": {
+      "unit": "3",
+      "address": "Herzl 10",
+      "city": "Tel Aviv"
+    },
+    "דירה 4 ברחוב התמר 9": {
+      "unit": "4",
+      "address": "ברחוב התמר 9"
+    }
+  },
   "decoded": {
     "windows1255": {
       "base64": "+ezl7SAx",

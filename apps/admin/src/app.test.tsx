@@ -201,15 +201,20 @@ describe("agreements", () => {
     expect(screen.getByLabelText("Phone")).toHaveValue("054-765-4321");
     expect(screen.getByLabelText("Start")).toHaveValue("2026-12-01");
     expect(screen.getByLabelText("Percentage of rent")).toHaveValue(6);
-    expect(await screen.findByText("Not in the system – add the property and link it to the agreement")).toBeInTheDocument();
+    // The address that is not in the system is added as a new property, its parts read from the line.
+    expect(await screen.findByText("Not in the system")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Add it to the system as a new property of this customer" })).toBeChecked();
+    expect(screen.getByLabelText("City")).toHaveValue("אילת");
+    expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("רחוב שלא קיים 1");
     // The privacy check shows the text without the personal details.
     const redacted = screen.getByText(/\[NAME_1\]/);
     expect(redacted.textContent).not.toMatch(/משה לוי|207654328|054-765-4321|moshe@/);
 
     await user.click(screen.getByRole("button", { name: "Create customer and agreement" }));
-    expect(await screen.findByText("Agreement saved.")).toBeInTheDocument();
+    expect(await screen.findByText("Agreement saved. One property was added to the system.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "משה לוי" })).toHaveAttribute("href", expect.stringMatching(/^\/customers\/c\d+-/));
     expect(screen.getByRole("link", { name: "כצנלסון 8 / 3, גבעתיים" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "רחוב שלא קיים 1, אילת" })).toBeInTheDocument();
   });
 
   it("reads a Word file and offers the existing customer instead of a duplicate", async () => {

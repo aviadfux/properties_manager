@@ -133,6 +133,11 @@ def test_co_owners_are_read_with_their_details():
     assert [(o["name"]["value"], o["tax_id"]["value"]) for o in x["co_owners"]] == [("רחל פרץ", "207654328")]
 
 
+@pytest.mark.parametrize("line", list(SCREENS["splits"]))
+def test_property_lines_split_as_the_screens_split_them(line):
+    assert split_address(line) == SCREENS["splits"][line]
+
+
 def test_property_lines_split_into_the_parts_of_a_property():
     assert split_address("הרצל 12 / 5, רמת גן (גוש 6123, חלקה 45)") == {
         "block": "6123",

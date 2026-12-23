@@ -290,6 +290,22 @@ describe("management agreements", () => {
     expect(await api.getAgreement(result.agreementId)).toMatchObject({ source: "imported", fileName: "agreement.docx", customerId: result.customerId });
   });
 
+  it("adds the agreement's properties that are not in the system, owned by the customer", async () => {
+    const property = { kind: "apartment" as const, address: "הנמל 5", city: "אשקלון", unit: "516", block: "6095", parcel: "136" };
+    const input = { customer: owner, agreement: { ...terms, propertyIds: ["p1"], properties: [{ new: property }, { id: "p1" }] } };
+    expect((await api.checkAgreementImport(input)).map((c) => c.code)).not.toContain("no_properties");
+    const result = await api.importAgreement(input);
+    const [created] = result.createdPropertyIds!;
+    expect(db.properties.find((p) => p.id === created)).toMatchObject(property);
+    // In the document's order; p1 already has an owner (c1), who is left as is.
+    expect((await api.getAgreement(result.agreementId)).propertyIds).toEqual([created, "p1"]);
+    expect(result).toMatchObject({ ownershipsCreated: 1, propertiesWithOwners: ["p1"] });
+    expect(db.ownerships.filter((o) => o.propertyId === created)).toMatchObject([{ customerId: result.customerId, sharePercent: 100, startDate: terms.startDate }]);
+    // The same address again is probably that property.
+    const again = await api.checkAgreementImport({ customer: owner, agreement: { ...terms, properties: [{ new: property }] } });
+    expect(again).toContainEqual({ code: "new_property_exists", level: "warning", detail: "הנמל 5 / 516, אשקלון" });
+  });
+
   it("finds an existing customer by ID, email or phone before creating a duplicate", async () => {
     expect((await api.findCustomerMatches({ taxId: "515-123-453" })).map((m) => [m.customer.id, m.by])).toEqual([["c3", "taxId"]]);
     expect((await api.findCustomerMatches({ email: "YOSSI@example.com" }))[0]).toMatchObject({ by: "email", customer: { id: "c1" } });
