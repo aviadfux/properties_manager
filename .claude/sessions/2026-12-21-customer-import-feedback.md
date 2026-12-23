@@ -98,6 +98,6 @@
   - Lease: the party block names the tenant unless labels name two or more; the end date reads a line with the next one, in order; a name drops the ID after it (both copies).
   - All four files now import the same details; the IDs in them fail the check digit (warning, as intended).
 - Added: `apps/api/tests/files/lease-example.docx/.pdf` (the PDF's title property, which held a real name, removed), a narrow `.gitignore` exception and a line in the data-security skill, and `tests/test_example_files.py`.
-- Held back: the agreement example. It has a real company's logo, and its company address may be real. That needs the user's decision.
+- The agreement example was added after the user allowed it (the company address kept as is): `agreement-example.docx/.pdf` with the logo removed from both, and the PDF's file properties removed.
 - Not done: guarantors (the app has none yet: new table, screen and import).
 - Verified: API 378 passed + 1 xfail, admin 365, ruff and tsc clean.
