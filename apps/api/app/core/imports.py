@@ -58,7 +58,7 @@ class Imports:
             **x,
             "customer": self._person(x["customer"], customers),
             "co_owners": [self._person(o, customers) for o in x["co_owners"]],
-            "properties": [self._property(p) for p in x["properties"]],
+            "properties": [self._property(p, d) for p, d in zip(x["properties"], x["property_details"], strict=True)],
         }
 
     def read_lease(self, text: str, own: dict[str, str]) -> dict[str, Any]:

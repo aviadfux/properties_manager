@@ -30,7 +30,7 @@ import { primary, secondary } from "./Forms";
 const text = (f?: FoundValue) => (f === undefined ? "" : String(f.value));
 
 type TenantForm = { kind: PartyKind; name: string; taxId: string; phone: string; email: string; language: Language; link: string };
-type PropertyForm = { use: string; kind: PropertyKind; address: string; city: string; unit: string; floor: string; block: string; parcel: string };
+type PropertyForm = { use: string; kind: PropertyKind; address: string; city: string; unit: string; floor: string; rooms: string; block: string; parcel: string };
 type Form = { tenants: TenantForm[]; property: PropertyForm; startDate: string; endDate: string; rent: string };
 
 function fromReading(r: LeaseReading): Form {
@@ -53,6 +53,7 @@ function fromReading(r: LeaseReading): Form {
       city: String(parts.city ?? ""),
       unit: String(parts.unit ?? ""),
       floor: parts.floor === undefined ? "" : String(parts.floor),
+      rooms: parts.rooms === undefined ? "" : String(parts.rooms),
       block: String(parts.block ?? ""),
       parcel: String(parts.parcel ?? ""),
     },
@@ -61,6 +62,9 @@ function fromReading(r: LeaseReading): Form {
     rent: r.terms.monthlyRentMinor ? String(Number(r.terms.monthlyRentMinor.value) / 100) : "",
   };
 }
+
+/** A number typed in a form, or nothing when the field is empty or not a number. */
+const optNumber = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
 
 function toInput(f: Form, reading: LeaseReading, fileName?: string): LeaseImportInput {
   const opt = (v: string) => v.trim() || undefined;
@@ -78,7 +82,8 @@ function toInput(f: Form, reading: LeaseReading, fileName?: string): LeaseImport
             address: f.property.address.trim(),
             city: f.property.city.trim(),
             unit: opt(f.property.unit),
-            floor: f.property.floor.trim() ? Number(f.property.floor) : undefined,
+            floor: optNumber(f.property.floor),
+            rooms: optNumber(f.property.rooms),
             block: opt(f.property.block),
             parcel: opt(f.property.parcel),
           },
@@ -224,7 +229,7 @@ function Review({ reading, fileName }: { reading: LeaseReading; fileName?: strin
                 ))}
               </select>
             </Labeled>
-            {(["address", "city", "unit", "floor", "block", "parcel"] as const).map((k) => (
+            {(["address", "city", "unit", "floor", "rooms", "block", "parcel"] as const).map((k) => (
               <Labeled key={k} id={`lp-${k}`} label={t.leaseImport.propertyFields[k]}>
                 <input id={`lp-${k}`} className={input} value={form.property[k]} onChange={(e) => setProperty({ [k]: e.target.value })} />
               </Labeled>

@@ -346,6 +346,19 @@ _______________\t\t\t_____________
     expect(x.customer.name?.value).toBe("דנה כץ");
     expect(x.customer.billingAddress).toBeUndefined();
     expect(x.properties.map((p) => p.value)).toEqual(["הדקל 5, חולון, דירה 34 (גוש 7001, חלקה 23)"]);
+    // The floor and rooms the recital states, for the new property.
+    expect(x.propertyDetails.map((d) => ({ floor: d.floor?.value, rooms: d.rooms?.value }))).toEqual([{ floor: 5, rooms: 2 }]);
+  });
+
+  it("reads each property's floor and rooms from its own sentence when there are several", () => {
+    const two = `הואיל והמזמין הינו הבעלים של דירה מס' 4 בת 3 חדרים בקומה 2 ברחוב הרצל 12, רמת גן;
+והואיל והמזמין הינו הבעלים של דירה מס' 9 ברחוב התמר 9, חולון;`;
+    const x = extractAgreement(two, own());
+    expect(x.properties).toHaveLength(2);
+    expect(x.propertyDetails.map((d) => ({ floor: d.floor?.value, rooms: d.rooms?.value }))).toEqual([
+      { floor: 2, rooms: 3 },
+      { floor: undefined, rooms: undefined },
+    ]);
   });
 
   it("reads a party written on the same line as בין :", () => {

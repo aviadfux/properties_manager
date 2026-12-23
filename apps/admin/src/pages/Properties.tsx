@@ -148,6 +148,8 @@ export function PropertyDetail() {
                     [t.properties.floor, p.floor],
                     [t.properties.area, p.areaSqm && `${p.areaSqm} ${t.properties.sqm}`],
                     [t.properties.rooms, p.rooms],
+                    [t.properties.block, p.block],
+                    [t.properties.parcel, p.parcel],
                     [t.common.notes, p.notes],
                   ]}
                 />
