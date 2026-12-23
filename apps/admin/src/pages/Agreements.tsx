@@ -5,7 +5,7 @@ import { Icon } from "@/components/icons";
 import { SensitiveValue } from "@/components/Sensitive";
 import { Badge, Card, Empty, EntityLink, Fields, Loaded, PageHeader, Table, Td, type Tone } from "@/components/ui";
 import { ActionError } from "@/components/form";
-import { extractAgreement, normalizePhone, type AgreementExtract, type Found } from "@/data/agreements";
+import { extractAgreement, normalizePhone, splitAddress, type AgreementExtract, type Found } from "@/data/agreements";
 import { compareWithRecord, hasErrors, type Check } from "@/data/checks";
 import { DocumentError, readDocumentFile, type DocumentProblem, type FileText } from "@/data/documents";
 import { ScanNotice } from "@/components/ScanNotice";
@@ -30,9 +30,10 @@ import {
   readPdfText,
   type AgreementRow,
   type AgreementStatus,
+  type PropertyRef,
 } from "@/data/api";
 import { render } from "@/data/templates";
-import { FEE_MODELS, type FeeModel, type Language, type ManagementAgreement, type PartyKind } from "@/domain/types";
+import { FEE_MODELS, PROPERTY_KINDS, type FeeModel, type Language, type ManagementAgreement, type PartyKind, type PropertyKind } from "@/domain/types";
 import { useI18n } from "@/i18n";
 import { redact } from "@/security/sensitive";
 import { FormOutput, LANGUAGE_NAMES, primary, secondary } from "./Forms";
@@ -486,6 +487,15 @@ function Source({ found }: { found?: Found<unknown> }) {
   );
 }
 
+/** A property the document names that is not in the system, as it will be added (the person may change it). */
+type NewPlace = { add: boolean; kind: PropertyKind; address: string; city: string; unit: string; block: string; parcel: string };
+const PLACE_FIELDS = ["address", "city", "unit", "block", "parcel"] as const;
+
+function newPlace(text: string): NewPlace {
+  const parts = splitAddress(text);
+  return { add: true, kind: "apartment", address: parts.address ?? "", city: parts.city ?? "", unit: parts.unit ?? "", block: parts.block ?? "", parcel: parts.parcel ?? "" };
+}
+
 function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; text: string; fileName?: string }) {
   const { t, fmt } = useI18n();
   const navigate = useNavigate();
@@ -528,6 +538,23 @@ function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; 
   });
   const [excluded, setExcluded] = useState<string[]>([]);
   const propertyIds = [...new Set((places.data ?? []).flatMap((m) => (m.property && !excluded.includes(m.property.id) ? [m.property.id] : [])))];
+  // An address not in the system is added as a new property unless the person unticks it.
+  const [edited, setEdited] = useState<Record<string, NewPlace>>({});
+  const place = (text: string) => edited[text] ?? newPlace(text);
+  const setPlace = (text: string, patch: Partial<NewPlace>) => setEdited((e) => ({ ...e, [text]: { ...(e[text] ?? newPlace(text)), ...patch } }));
+  const opt = (v: string) => v.trim() || undefined;
+  const seen = new Set<string>();
+  // In the document's order: the properties found in the system, and the new ones.
+  const properties: PropertyRef[] = (places.data ?? []).flatMap((m): PropertyRef[] => {
+    if (m.property) {
+      if (excluded.includes(m.property.id) || seen.has(m.property.id)) return [];
+      seen.add(m.property.id);
+      return [{ id: m.property.id }];
+    }
+    const p = place(m.text);
+    if (!p.add) return [];
+    return [{ new: { kind: p.kind, address: p.address.trim(), city: p.city.trim(), unit: opt(p.unit), block: opt(p.block), parcel: opt(p.parcel) } }];
+  });
 
   const importInput = {
     customer: {
@@ -544,11 +571,12 @@ function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; 
     agreement: {
       ...termsInput(terms),
       propertyIds,
+      properties,
       language: extract.language,
       fileName,
       signedAt: signed ? (terms.startDate && terms.startDate < todayIso() ? terms.startDate : todayIso()) : undefined,
     },
-    unmatchedAddresses: (places.data ?? []).filter((m) => !m.property).map((m) => m.text),
+    unmatchedAddresses: (places.data ?? []).filter((m) => !m.property && !place(m.text).add).map((m) => m.text),
   };
   const checks = useQuery({ queryKey: ["import-checks", importInput], queryFn: () => checkAgreementImport(importInput) });
   const blocked = !checks.data || hasErrors(checks.data);
@@ -557,7 +585,9 @@ function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; 
     onSuccess: async (result) => {
       await client.invalidateQueries();
       const filled = result.filled.map((k) => (k === "taxId" ? t.customers.taxId : k === "email" ? t.common.email : t.customers.billingAddress)).join(", ");
-      navigate(`/agreements/${result.agreementId}`, { state: { notice: t.agreements.imported(filled) } });
+      const added = result.createdPropertyIds?.length ?? 0;
+      const notice = t.agreements.imported(filled) + (added ? ` ${t.agreements.propertiesAdded(added)}` : "");
+      navigate(`/agreements/${result.agreementId}`, { state: { notice } });
     },
   });
 
@@ -666,7 +696,7 @@ function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; 
         <h3 className="mb-2 mt-5 text-xs font-semibold text-muted">{t.agreements.documentProperties}</h3>
         {places.data?.length ? (
           <ul className="space-y-1 text-sm">
-            {places.data.map((m) => (
+            {places.data.map((m, i) => (
               <li key={m.text}>
                 {m.property ? (
                   <label className="flex items-center gap-2">
@@ -679,10 +709,45 @@ function ReviewImport({ extract, text, fileName }: { extract: AgreementExtract; 
                     <Badge color="green">{t.agreements.matched}</Badge>
                   </label>
                 ) : (
-                  <span className="flex flex-wrap items-center gap-2">
-                    {m.text}
-                    <Badge color="amber">{t.agreements.unmatched}</Badge>
-                  </span>
+                  <div className="space-y-2">
+                    <span className="flex flex-wrap items-center gap-2">
+                      {m.text}
+                      <Badge color="amber">{t.agreements.unmatched}</Badge>
+                    </span>
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={place(m.text).add} onChange={(e) => setPlace(m.text, { add: e.target.checked })} />
+                      {t.agreements.addProperty}
+                    </label>
+                    {place(m.text).add && (
+                      <div className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-3">
+                        <Labeled id={`np-${i}-kind`} label={t.leaseImport.kind}>
+                          <select
+                            id={`np-${i}-kind`}
+                            className={input}
+                            value={place(m.text).kind}
+                            onChange={(e) => setPlace(m.text, { kind: e.target.value as PropertyKind })}
+                          >
+                            {PROPERTY_KINDS.map((k) => (
+                              <option key={k} value={k}>
+                                {t.propertyKinds[k]}
+                              </option>
+                            ))}
+                          </select>
+                        </Labeled>
+                        {PLACE_FIELDS.map((k) => (
+                          <Labeled key={k} id={`np-${i}-${k}`} label={t.leaseImport.propertyFields[k]}>
+                            <input
+                              id={`np-${i}-${k}`}
+                              className={input}
+                              required={k === "address" || k === "city"}
+                              value={place(m.text)[k]}
+                              onChange={(e) => setPlace(m.text, { [k]: e.target.value })}
+                            />
+                          </Labeled>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
               </li>
             ))}

@@ -101,3 +101,13 @@
 - The agreement example was added after the user allowed it (the company address kept as is): `agreement-example.docx/.pdf` with the logo removed from both, and the PDF's file properties removed.
 - Not done: guarantors (the app has none yet: new table, screen and import).
 - Verified: API 378 passed + 1 xfail, admin 365, ruff and tsc clean.
+
+## The agreement import adds properties not in the system (2026-12-23)
+
+- Asked: why importing an owner from an agreement did not import the property.
+- Cause: the agreement import screen linked only properties already in the system. Others were only listed as "not in the system" and sent as a note, although the server's import could already create them (`agreement.properties` with `new`, and ownership).
+- Built:
+  - The screen offers each such address as a new property of the customer, ticked by default, its parts read by the new `splitAddress` (browser copy of `split_address`; the parity fixture now carries `splits`, checked by the API tests).
+  - The demo data layer creates properties and ownership as the server does, and warns `new_property_exists` like it.
+  - Texts in both languages; SPEC en/he updated.
+- Verified: API 398 passed + 1 xfail, admin 366, tsc and ruff clean.

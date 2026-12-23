@@ -27,6 +27,7 @@ export type CheckCode =
   | "threshold_invalid"
   | "no_properties"
   | "property_unmatched"
+  | "new_property_exists"
   | "property_other_owner"
   | "property_in_other_agreement"
   | "duplicate_agreement"

@@ -238,6 +238,38 @@ export function parseRegistry(text: string): { block: string; parcel: string } |
   return r ? { block: r[2], parcel: r[1] } : undefined;
 }
 
+export type AddressParts = { address?: string; city?: string; unit?: string; block?: string; parcel?: string };
+
+/**
+ * The parts of a property line, to create a property: "הרצל 12 / 5, רמת גן (גוש 6123, חלקה 45)" → address
+ * "הרצל 12", unit "5", city "רמת גן", block "6123", parcel "45". What is not there is left out. The same rules
+ * as split_address in apps/api/app/core/contracts.py (contracts-export.test.ts checks they agree).
+ */
+export function splitAddress(text: string): AddressParts {
+  const out: AddressParts = {};
+  const registry = parseRegistry(text);
+  if (registry) Object.assign(out, registry);
+  let rest = text.replace(/\((?:[^)]*(?:גוש|block)[^)]*)\)|(?:,\s*)?(?:הידוע|known as)[^,;]*|גוש\s*[0-9]+\s*,?\s*ו?ב?חלקה\s*[0-9]+/gi, "");
+  rest = rest.replace(/\s+/g, " ").replace(/^[ ,;]+|[ ,;]+$/g, "");
+  const unit = /\s*\/\s*([0-9A-Za-zא-ת-]{1,10})(?=\s*(?:,|$))|,?\s*(?:דירה|דירת|apartment|apt\.?|unit)\s*(?:מס['׳]?\s*)?([0-9A-Za-z-]{1,10})/i.exec(rest);
+  if (unit) {
+    out.unit = unit[1] ?? unit[2];
+    rest = (rest.slice(0, unit.index) + rest.slice(unit.index + unit[0].length)).replace(/^[ ,]+|[ ,]+$/g, "");
+  }
+  const inCity = /^(.*?[0-9]+[א-ת]?)\s+ב([א-ת][א-ת\s'"״-]+)$/.exec(rest);
+  if (rest.includes(",")) {
+    const at = rest.lastIndexOf(",");
+    out.address = rest.slice(0, at).trim();
+    out.city = rest.slice(at + 1).trim();
+  } else if (inCity) {
+    out.address = inCity[1].trim(); // "הרצל 12 ברמת גן"
+    out.city = inCity[2].trim();
+  } else if (rest) {
+    out.address = rest;
+  }
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v)) as AddressParts;
+}
+
 /** A name without titles, quotes or "(hereinafter …)": "מר משה לוי (להלן: "הבעלים")" → "משה לוי". */
 export function cleanName(value: string): string | undefined {
   const name = value

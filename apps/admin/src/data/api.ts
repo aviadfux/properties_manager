@@ -904,30 +904,60 @@ export function matchProperties(addresses: string[]): Promise<{ text: string; pr
   );
 }
 
+/** A property created with an import: the parts read from the document, as the person checked them. */
+export type NewProperty = { kind: Property["kind"]; address: string; city: string; unit?: string; floor?: number; block?: string; parcel?: string };
+/** A property of an imported contract: an existing one, or a new one created with the import. */
+export type PropertyRef = { id: ID; new?: undefined } | { id?: undefined; new: NewProperty };
+
 export type ImportAgreementInput = {
   customer: CustomerDetails;
   existingCustomerId?: ID; // link to this customer instead of creating one
-  agreement: Omit<AgreementInput, "customerId" | "source">;
-  unmatchedAddresses?: string[]; // addresses in the document that match no property
+  // `properties`, in the document's order, replaces `propertyIds` when given: it may add new properties.
+  agreement: Omit<AgreementInput, "customerId" | "source"> & { properties?: PropertyRef[] };
+  unmatchedAddresses?: string[]; // addresses in the document that match no property and are not added
 };
+
+/** The agreement's terms as stored, with its existing properties only (new ones get ids when saved). */
+function importTerms(input: ImportAgreementInput, customerId: ID): AgreementInput {
+  const { properties, ...terms } = input.agreement;
+  const propertyIds = properties ? properties.flatMap((r) => (r.id ? [r.id] : [])) : terms.propertyIds;
+  return { ...terms, propertyIds, customerId, source: "imported" };
+}
+
+const newProperties = (input: ImportAgreementInput) => (input.agreement.properties ?? []).flatMap((r) => (r.new ? [r.new] : []));
 
 function importChecks(input: ImportAgreementInput): Check[] {
   const isNew = !input.existingCustomerId;
-  const terms: AgreementInput = { ...input.agreement, customerId: input.existingCustomerId ?? "(new)", source: "imported" };
-  const checks = agreementChecks(terms, { fields: input.customer, isNew });
+  const terms = importTerms(input, input.existingCustomerId ?? "(new)");
+  const checks = agreementChecks(terms, { fields: input.customer, isNew }).filter(
+    // New properties count as the agreement's properties.
+    (c) => !(c.code === "no_properties" && newProperties(input).length),
+  );
   if (isNew && findMatches(input.customer).length) checks.push({ code: "duplicate_customer", level: "warning" });
   for (const text of input.unmatchedAddresses ?? []) checks.push({ code: "property_unmatched", level: "warning", detail: text });
+  // A new property whose address is already in the system is probably that property (as the server checks).
+  for (const p of newProperties(input)) {
+    const line = `${p.address}${p.unit ? ` / ${p.unit}` : ""}, ${p.city}`;
+    if (db.properties.some((x) => fullAddress(x) === line)) checks.push({ code: "new_property_exists", level: "warning", detail: line });
+  }
   return checks;
 }
 
 /** The checks for an import, for the screen to show before saving (importAgreement enforces the errors). */
 export function checkAgreementImport(input: ImportAgreementInput): Promise<Check[]> {
-  if (knownRecords({ ...input.agreement, customerId: input.existingCustomerId ?? "", source: "imported" }, { newCustomer: !input.existingCustomerId }))
-    return delay([]);
+  if (knownRecords(importTerms(input, input.existingCustomerId ?? ""), { newCustomer: !input.existingCustomerId })) return delay([]);
   return delay(importChecks(input));
 }
 
-export type ImportResult = { customerId: ID; agreementId: ID; created: boolean; filled: (keyof Customer)[] };
+export type ImportResult = {
+  customerId: ID;
+  agreementId: ID;
+  created: boolean;
+  filled: (keyof Customer)[];
+  createdPropertyIds?: ID[];
+  ownershipsCreated?: number;
+  propertiesWithOwners?: ID[]; // already had owners: left as they were
+};
 
 /**
  * Saves what was read from an agreement after the manager checked it: a new customer, or the
@@ -935,7 +965,7 @@ export type ImportResult = { customerId: ID; agreementId: ID; created: boolean; 
  * The document's text is not kept; the original file goes to private file storage in the backend.
  */
 export function importAgreement(input: ImportAgreementInput): Promise<ImportResult> {
-  const terms: AgreementInput = { ...input.agreement, customerId: input.existingCustomerId ?? "", source: "imported" };
+  const terms = importTerms(input, input.existingCustomerId ?? "");
   const unknown = knownRecords(terms, { newCustomer: !input.existingCustomerId });
   if (unknown) return Promise.reject(new Error(unknown));
   const checks = importChecks(input);
@@ -976,9 +1006,36 @@ export function importAgreement(input: ImportAgreementInput): Promise<ImportResu
     };
     db.customers.push(customer);
   }
-  const agreement: AgreementInput = { ...terms, customerId: customer.id };
+  // The properties in the document's order: existing ones, and new ones created now.
+  const createdPropertyIds: ID[] = [];
+  const propertyIds = (input.agreement.properties ?? terms.propertyIds.map((id) => ({ id }) as PropertyRef)).map((ref) => {
+    if (!ref.new) return ref.id!;
+    const p: Property = {
+      ...ref.new,
+      id: `p${db.properties.length + 1}-${Date.now()}`,
+      number: Math.max(0, ...db.properties.map((x) => x.number)) + 1,
+      address: ref.new.address.trim(),
+      city: ref.new.city.trim(),
+      unit: ref.new.unit?.trim() || undefined,
+    };
+    db.properties.push(p);
+    createdPropertyIds.push(p.id);
+    return p.id;
+  });
+  const agreement: AgreementInput = { ...terms, propertyIds, customerId: customer.id };
   const saved = addAgreement(agreement);
-  return delay({ customerId: customer.id, agreementId: saved.id, created: !input.existingCustomerId, filled });
+  // Who owns what: the owner, from the agreement's start — only where nobody is recorded as owner yet.
+  let ownershipsCreated = 0;
+  const propertiesWithOwners: ID[] = [];
+  for (const propertyId of new Set(propertyIds)) {
+    if (effectiveOwnerships(propertyId).rows.length) {
+      propertiesWithOwners.push(propertyId);
+      continue;
+    }
+    db.ownerships.push({ id: `o${db.ownerships.length + 1}-${Date.now()}`, customerId: customer.id, propertyId, sharePercent: 100, startDate: agreement.startDate });
+    ownershipsCreated++;
+  }
+  return delay({ customerId: customer.id, agreementId: saved.id, created: !input.existingCustomerId, filled, createdPropertyIds, ownershipsCreated, propertiesWithOwners });
 }
 
 // ---------- payment requests and automatic reminders ----------
@@ -1329,7 +1386,7 @@ export type ContractReading = { kind: "agreement" | "lease"; lease?: LeaseReadin
 
 export type LeaseImportInput = {
   tenants: { tenant: { kind: "individual" | "company"; name: string; phone: string; preferredLanguage: Language; taxId?: string; email?: string }; existingTenantId?: ID }[];
-  property: { id?: ID; new?: { kind: Property["kind"]; address: string; city: string; unit?: string; floor?: number; block?: string; parcel?: string } };
+  property: { id?: ID; new?: NewProperty };
   startDate?: string;
   endDate?: string;
   monthlyRentMinor?: number;
