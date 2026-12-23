@@ -107,7 +107,8 @@ function partyBlocks(raw: string[]): Map<number, { role: Role; block: number }> 
 function plainHeading(line: string): string | undefined {
   if (line.length > 50 || BULLET.test(line) || /הסכם|חוזה|agreement|contract/i.test(line)) return undefined;
   if (/[:：]$/.test(line)) return labelKind(line.slice(0, -1)) ? undefined : line.slice(0, -1);
-  return !/[:：]/.test(line) && line.length <= 40 && sectionRole(line) !== "other" ? line : undefined;
+  // A sentence ends with "." or ";": a clause whose number Word keeps out of the text ("Checking the property."), not a heading.
+  return !/[:：]/.test(line) && !/[.;,]$/.test(line) && line.length <= 40 && sectionRole(line) !== "other" ? line : undefined;
 }
 type Labeled = { label: string; value: string; line: string; role: Role };
 
@@ -241,6 +242,8 @@ export function parseRegistry(text: string): { block: string; parcel: string } |
 export function cleanName(value: string): string | undefined {
   const name = value
     .replace(/\((?:להלן|hereinafter)[^)]*\)?/gi, "")
+    // "בני שכירה ת.ז. 204593423": the ID that follows a name on its line is not part of it.
+    .replace(/\s+(?:ת\.?\s?ז\.?|ח\.?\s?פ\.?|מ\.?\s?ע\.?)\s*:?\s*[0-9][0-9\s-]*$/, "")
     .replace(/^\s*(?:מר|גב['׳]?|הגב['׳]?|ה["״]ה|ד["״]ר|עו["״]ד|mr|mrs|ms|miss|dr)\.?\s+/i, "")
     .replace(/^["'“”„]+|["'“”„]+$/g, "")
     .replace(/[\s,;:]+$/, "")
@@ -285,6 +288,18 @@ const RECITALS_END = /^(?:לפיכך|אי ?לכך|now,? therefore)/i;
 const STREET = /(?:ברחוב|ברח['׳]|at)\s+([^()\n]+?)(?=\s*,?\s*(?:הידוע|והידוע|הידועה|known as|\(|;|$))/i;
 const PROPERTY_WORDS = /נכס|דירה|דירת|property|apartment|premises/i;
 const UNIT = /(?:דירת|דירה)(?:\s+מגורים)?\s+(?:מס['׳]?|מספר)\s*:?\s*(\d{1,5}[א-ת]?)(?!\d)|\b(?:apartment|apt\.?|unit)\s+(?:no\.?|number|#)\s*(\d{1,5})(?!\d)/i;
+
+/** A line and the lines that continue its sentence (up to three more): it ends at ".", ";" or ":", or where
+ * a new numbered clause, bullet or recital starts. Contracts wrap a clause over several lines. */
+const CLAUSE_START = /^(?:\(?[0-9]+(?:\.[0-9]+)*[.)]?\s|\.[0-9]+\s|[א-ת][.)]\s)/;
+function clauseFrom(lines: Line[], i: number): string {
+  const parts = [lines[i].text];
+  for (let j = i + 1; j < lines.length && parts.length < 4; j++) {
+    if (/[.;:]\s*$/.test(parts[parts.length - 1]) || CLAUSE_START.test(lines[j].text) || BULLET.test(lines[j].text) || RECITAL_START.test(lines[j].text)) break;
+    parts.push(lines[j].text);
+  }
+  return parts.join(" ");
+}
 
 /** Each recital ("הואיל …", "Whereas …") as one line: its own line and the lines that continue it. */
 function recitals(lines: Line[]): string[] {
@@ -430,7 +445,8 @@ export function extractAgreement(text: string, own: OwnValues): AgreementExtract
   }
 
   // Free-text agreements: "החל מיום 01/03/2026 ועד יום …", "a management fee of 6% of the rent".
-  for (const l of lines.filter((x) => x.role !== "company")) {
+  const free = lines.filter((x) => x.role !== "company");
+  for (const [i, l] of free.entries()) {
     const found = <T,>(value: T): Found<T> => ({ value, line: l.text, how: "pattern" });
     const start = new RegExp(`(?:החל מיום|מיום|commencing on|starting on|effective from|from)\\s+(${DATE.source})`, "i").exec(l.text);
     const end = new RegExp(`(?:ועד יום|עד יום|ועד ליום|עד ליום|וכלה ביום|until|through|ending on)\\s+(${DATE.source})`, "i").exec(l.text);
@@ -439,11 +455,13 @@ export function extractAgreement(text: string, own: OwnValues): AgreementExtract
     // "…signed on <date>": in many agreements the term starts on signing.
     const signed = new RegExp(`(?:נערך ונחתם|ונחתם|נחתם|made and signed on|signed on|made on)\\s+(?:ביום|on)?\\s*(${DATE.source})`, "i").exec(l.text);
     if (signed && parseDate(signed[1])) terms.startDate ??= found(parseDate(signed[1])!);
-    // The fee sentence; a free-text fee needs a percentage or a currency to count.
-    const fee = /(?:דמי ה?ניהול|שכ["״]?ט|שכר טרחה|management fee)([^\n]*)/i.exec(l.text);
+    // The fee sentence, read on to the end of its clause ("…לשלם דמי / ניהול בסך 8.5% … / או 400 ₪ …");
+    // a free-text fee needs a percentage or a currency to count.
+    const sentence = clauseFrom(free, i);
+    const fee = /(?:דמי\s+ה?ניהול|שכ["״]?ט|שכר טרחה|management\s+fee)(.*?)(?=\(?\s*להלן|\(hereinafter|$)/i.exec(sentence);
     if (fee && !terms.feeModel) {
       const parsed = parseFee(fee[1]);
-      if (parsed.percent !== undefined || /₪|ש["״]ח|ils|nis|שקל/i.test(fee[1])) setFee(parsed, found);
+      if (parsed.percent !== undefined || /₪|ש["״]ח|ils|nis|שקל/i.test(fee[1])) setFee(parsed, (value) => ({ value, line: sentence, how: "pattern" }));
     }
     if (!terms.billingFrequency && /(?:בתחילת|בסוף)\s+כל\s+רבעון|quarterly|each quarter/i.test(l.text)) terms.billingFrequency = found("quarterly" as const);
   }

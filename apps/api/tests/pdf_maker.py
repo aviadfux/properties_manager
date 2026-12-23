@@ -3,6 +3,9 @@
 The font maps one-byte codes to any characters through a ToUnicode table, which is what text extraction
 reads, so Hebrew needs no real font. `visual=True` stores each line the way many programs that save Hebrew
 documents as PDF do: in display order, left to right (Hebrew reversed, numbers and Latin as they are).
+`by_word=True` stores it the way Word's "Save as PDF" does: each piece drawn on its own at its place,
+the pieces in reading order from right to left, each Hebrew piece (and the spaces and punctuation between)
+as drawn.
 """
 
 import re
@@ -26,7 +29,27 @@ def visual_order(line: str) -> str:
     return "".join(reversed(pieces))
 
 
-def make_pdf(pages: list[list[str]], visual: bool = False, encrypt_with: str | None = None) -> bytes:
+_PIECE = re.compile(rf"[\u0590-\u05ff]+|{_LTR_RUN.pattern}|[^\u0590-\u05ffA-Za-z0-9]+")
+
+
+def word_by_word(line: str, code: dict, y: int) -> list[bytes]:
+    """Text operations drawing a line piece by piece from the right margin leftwards, in reading order: each
+    piece in a text object of its own, as Word writes them (and so pypdf reads them as separate pieces)."""
+    if not re.search(r"[\u0590-\u05ff]", line):
+        hexed = "".join(f"{code[c]:02X}" for c in line)
+        return [f"ET BT /F1 11 Tf 1 0 0 1 50 {y} Tm <{hexed}> Tj".encode()]
+    ops, right = [], 545.0
+    for piece in _PIECE.findall(line):
+        drawn = piece if _LTR_RUN.fullmatch(piece) else piece[::-1]  # Word keeps the bracket codes unmirrored
+        right -= 5.5 * len(drawn)  # every character is 500/1000 of 11 points wide
+        hexed = "".join(f"{code[c]:02X}" for c in drawn)
+        ops.append(f"ET BT /F1 11 Tf 1 0 0 1 {right:.1f} {y} Tm <{hexed}> Tj".encode())
+    return ops
+
+
+def make_pdf(
+    pages: list[list[str]], visual: bool = False, encrypt_with: str | None = None, by_word: bool = False
+) -> bytes:
     chars = sorted({c for page in pages for line in page for c in line} - {" "})
     if len(chars) > 200:
         raise ValueError("too many different characters for a one-byte font")
@@ -56,7 +79,10 @@ def make_pdf(pages: list[list[str]], visual: bool = False, encrypt_with: str | N
     page_ids = []
     for page in pages:
         ops = [b"BT /F1 11 Tf 14 TL 50 790 Td"]
-        for line in page:
+        for row, line in enumerate(page):
+            if by_word:
+                ops += word_by_word(line, code, 790 - 14 * row)
+                continue
             shown = visual_order(line) if visual else line
             hexed = "".join(f"{code[c]:02X}" for c in shown)
             ops.append(f"<{hexed}> Tj T*".encode())

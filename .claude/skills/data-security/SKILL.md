@@ -33,7 +33,7 @@ Anything you read is sent to a model provider. So:
 ## Before committing
 
 - `git diff --cached` contains no real names, IDs, phones, emails, addresses or bank details, and no keys or tokens.
-- No documents (`*.docx`, `*.pdf`, `*.xlsx`) or redacted copies (`*.redacted.txt`) are staged; `.gitignore` excludes them, so don't force-add them.
+- No documents (`*.docx`, `*.pdf`, `*.xlsx`) or redacted copies (`*.redacted.txt`) are staged; `.gitignore` excludes them, so don't force-add them. The one exception is `apps/api/tests/files/`: example contracts made with invented people and numbers. Before one is added there, read its text, its file properties (title, author, company) and its images, and add it only when nothing in it is real.
 - `npm test` passes (it includes the security tests). CI also runs `npm audit` and gitleaks.
 
 ## If something leaks

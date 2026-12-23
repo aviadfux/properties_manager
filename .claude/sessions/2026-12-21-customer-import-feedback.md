@@ -84,3 +84,20 @@
 ## Next
 - One user in several companies (switching companies) is not supported: one email, one company.
 - "Forgot password?" by email, once Brevo is connected.
+
+## PDF saved from Word read like its Word file (2026-12-23)
+
+- Asked: a PDF of a management agreement took the company as the owner and missed the property; the PDF and DOCX of the same file behaved differently.
+- Cause: Word's "Save as PDF" stores a Hebrew line's words in reading order but each word drawn backwards. The reader turned the whole line, which put the words in reverse order.
+- Built: `app/core/pdf.py` tells the two kinds of PDF apart by where each piece is drawn (pypdf visitor positions, decided per document), and turns each piece on its own for Word's kind. It also joins split abbreviations (`בע" מ`) and collapses double spaces. The fee is now read from its whole clause, not one line (`contracts.py` and `agreements.ts`, parity fixture regenerated).
+- Tests: `tests/pdf_maker.py` can write Word's kind (`by_word=True`). The PDF tests run in all three orders, and a new test checks that each sample agreement reads the same from a PDF as from its Word file. One known limit is marked xfail: "12 Rothschild Blvd" in a left-to-right-drawn PDF.
+- Verified: an invented agreement made in Word and saved as both .docx and .pdf gives identical results. Full suites pass: API 376 passed + 1 xfail, admin 365.
+- Then the user made example files with invented people (files_examples/, not committed: an agreement and a lease, each as .docx and Google Docs .pdf) and allowed reading them. They showed more:
+  - Google Docs PDFs keep punctuation with its word and store brackets mirrored. The reader now turns each piece pypdf reports as drawn (`drawn_pieces`, `pieces_to_reading`) and decides the brackets per document (`brackets_mirrored`).
+  - Word files lose automatic clause numbers, so "פיקוח וביקורת על מצב הנכס והשוכרים." looked like a property heading: a line ending with "." ";" "," is no longer a heading (both copies).
+  - Lease: the party block names the tenant unless labels name two or more; the end date reads a line with the next one, in order; a name drops the ID after it (both copies).
+  - All four files now import the same details; the IDs in them fail the check digit (warning, as intended).
+- Added: `apps/api/tests/files/lease-example.docx/.pdf` (the PDF's title property, which held a real name, removed), a narrow `.gitignore` exception and a line in the data-security skill, and `tests/test_example_files.py`.
+- Held back: the agreement example. It has a real company's logo, and its company address may be real. That needs the user's decision.
+- Not done: guarantors (the app has none yet: new table, screen and import).
+- Verified: API 378 passed + 1 xfail, admin 365, ruff and tsc clean.

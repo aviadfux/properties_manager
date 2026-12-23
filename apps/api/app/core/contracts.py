@@ -127,7 +127,9 @@ def _plain_heading(line: str, kind: Kind) -> str | None:
         return None
     if re.search(r"[:：]$", line):
         return None if label_kind(line[:-1]) else line[:-1]
-    return line if not re.search(r"[:：]", line) and len(line) <= 40 and _section_role(line, kind) != "other" else None
+    # A sentence ends with "." or ";": a clause whose number Word keeps out of the text ("Checking the property."), not a heading.
+    sentence = re.search(r"[.;,]$", line)
+    return line if not re.search(r"[:：]", line) and not sentence and len(line) <= 40 and _section_role(line, kind) != "other" else None
 
 
 def scan(text: str, kind: Kind = "agreement") -> Scan:
@@ -243,6 +245,8 @@ def parse_money(value: str) -> int | None:
 def clean_name(value: str) -> str | None:
     """A name without titles, quotes or "(hereinafter …)": "מר משה לוי (להלן: "הבעלים")" → "משה לוי"."""
     name = re.sub(r"\((?:להלן|hereinafter)[^)]*\)?", "", value, flags=I)
+    # "בני שכירה ת.ז. 204593423": the ID that follows a name on its line is not part of it.
+    name = re.sub(r"\s+(?:ת\.?\s?ז\.?|ח\.?\s?פ\.?|מ\.?\s?ע\.?)\s*:?\s*[0-9][0-9\s-]*$", "", name)
     name = re.sub(r"^\s*(?:מר|גב['׳]?|הגב['׳]?|ה[\"״]ה|ד[\"״]ר|עו[\"״]ד|mr|mrs|ms|miss|dr)\.?\s+", "", name, count=1, flags=I)
     name = re.sub(r"^[\"'“”„]+|[\"'“”„]+$", "", name)
     name = re.sub(r"[\s,;:]+$", "", name, count=1)
@@ -508,6 +512,22 @@ UNIT = re.compile(
 )
 
 
+CLAUSE_START = re.compile(r"^(?:\(?[0-9]+(?:\.[0-9]+)*[.)]?\s|\.[0-9]+\s|[א-ת][.)]\s)")
+
+
+def _clause_from(lines: list, i: int) -> str:
+    """A line and the lines that continue its sentence (up to three more): it ends at ".", ";" or ":", or where
+    a new numbered clause, bullet or recital starts. Contracts wrap a clause over several lines."""
+    parts = [lines[i].text]
+    for line in lines[i + 1 :]:
+        if len(parts) >= 4 or re.search(r"[.;:]\s*$", parts[-1]) or CLAUSE_START.match(line.text):
+            break
+        if BULLET.search(line.text) or RECITAL_START.search(line.text):
+            break
+        parts.append(line.text)
+    return " ".join(parts)
+
+
 def _recitals(scanned: Scan) -> list[str]:
     """Each recital ("הואיל …", "Whereas …") as one line: its own line and the lines that continue it."""
     out: list[str] = []
@@ -591,17 +611,18 @@ def extract_agreement(text: str, own: dict[str, str]) -> dict[str, Any]:
             _dates_from_label(terms, label, lab)
 
     # Free-text agreements: "החל מיום 01/03/2026 ועד יום …", "a management fee of 6% of the rent".
-    for line in scanned.lines:
-        if line.role == "company":
-            continue
+    free = [line for line in scanned.lines if line.role != "company"]
+    for i, line in enumerate(free):
         _dates_from_text(terms, line)
         found = lambda v, line=line: _found(v, line.text, "pattern")  # noqa: E731
-        # The fee sentence; a free-text fee needs a percentage or a currency to count.
-        fee = re.search(r"(?:דמי ה?ניהול|שכ[\"״]?ט|שכר טרחה|management fee)([^\n]*)", line.text, I)
+        # The fee sentence, read on to the end of its clause ("…לשלם דמי / ניהול בסך 8.5% … / או 400 ₪ …");
+        # a free-text fee needs a percentage or a currency to count.
+        sentence = _clause_from(free, i)
+        fee = re.search(r"(?:דמי\s+ה?ניהול|שכ[\"״]?ט|שכר טרחה|management\s+fee)(.*?)(?=\(?\s*להלן|\(hereinafter|$)", sentence, I)
         if fee and "fee_model" not in terms:
             parsed = parse_fee(fee.group(1))
             if parsed["percent"] is not None or re.search(r"₪|ש[\"״]ח|ils|nis|שקל", fee.group(1), I):
-                set_fee(parsed, found)
+                set_fee(parsed, lambda v, sentence=sentence: _found(v, sentence, "pattern"))
         if "billing_frequency" not in terms and re.search(r"(?:בתחילת|בסוף)\s+כל\s+רבעון|quarterly|each quarter", line.text, I):
             terms["billing_frequency"] = found("quarterly")
 
@@ -669,9 +690,14 @@ RENT_WORDS = re.compile(r"דמי ה?שכירות|שכר ה?דירה|\brent\b|mon
 def extract_lease(text: str, own: dict[str, str]) -> dict[str, Any]:
     """The tenants, the landlord, the property and the terms (dates, monthly rent) of a lease."""
     scanned = scan(text, "lease")
+    # The party block ("לבין: …") names one tenant; labels in the tenant's sections may name several ("שם: …
+    # ת.ז.: …" for each). One labeled name does not beat the block: it may be about something else (a
+    # promissory note's "שם עושה השטר:" far below, in a section the scan still takes as the tenant's).
+    tenant = _party(_Reader(scanned, own, ("tenant",)), "tenant")
     tenants = _labeled_groups(scanned, "tenant", own)
-    if not any("name" in t for t in tenants):  # party blocks: the name is the block's first line, without a label
-        tenant = _party(_Reader(scanned, own, ("tenant",)), "tenant")
+    if "name" in tenant and sum("name" in t for t in tenants) < 2:
+        tenants = [tenant]
+    if not any("name" in t for t in tenants):
         tenants = [tenant] if set(tenant) - {"kind"} else []
     landlord = _party(_Reader(scanned, own, ("owner",)), "owner")
 
@@ -687,14 +713,15 @@ def extract_lease(text: str, own: dict[str, str]) -> dict[str, Any]:
         else:
             _dates_from_label(terms, label, lab)
     lines = [line for line in scanned.lines if line.role != "company"]
-    # A lease usually says when it starts ("החל מיום"); the signing date only when it does not.
-    for line in lines:
+    # A lease usually says when it starts ("החל מיום"); the signing date only when it does not. Each line is
+    # read with the next one too, in order: "…וכלה ביום" may end a line and its date start the next, and the
+    # first end date is the term's (a later one may be an extension's).
+    for line, following in zip(lines, [*lines[1:], None], strict=True):
         _dates_from_text(terms, line, signed=False)
+        if following is not None:
+            _dates_from_text(terms, Line(f"{line.text} {following.text}", line.role), signed=False)
     for line in lines:
         _dates_from_text(terms, line)
-    # "…וכלה ביום" at the end of a line and the date on the next one.
-    for line, following in zip(lines, lines[1:], strict=False):
-        _dates_from_text(terms, Line(f"{line.text} {following.text}", line.role), signed=False)
     for line in lines:
         # "דמי השכירות החודשיים יהיו בסך 5,500 ₪": the first amount after the word, when the line names a currency.
         rent = RENT_WORDS.search(line.text)
