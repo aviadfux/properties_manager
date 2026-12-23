@@ -36,3 +36,7 @@ private/
 *.xls
 *.redacted.txt
 docs_examples/
+# The one exception: example contracts made for the tests with invented people and numbers, each checked
+# (text, file properties, images) before it was added. Never a real or redacted document.
+!apps/api/tests/files/*.docx
+!apps/api/tests/files/*.pdf

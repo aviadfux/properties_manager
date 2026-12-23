@@ -48,19 +48,102 @@ _LTR = re.compile(r"[A-Za-z][A-Za-z0-9@.,:/\-+_'&() ]*[A-Za-z0-9]|[A-Za-z]|[₪$
 _MIRROR = str.maketrans("()[]{}<>", ")(][}{><")
 
 
-def _turn(line: str) -> str:
-    """Reverses a line around its left-to-right pieces, which keep their order inside (it undoes itself)."""
+def _turn(line: str, mirror: bool = True) -> str:
+    """Reverses a line around its left-to-right pieces, which keep their order inside (it undoes itself).
+    `mirror`: brackets were stored as drawn, so "(" on the right of a Hebrew phrase was stored as ")"."""
+    table = _MIRROR if mirror else {}
     pieces, at = [], 0
     for m in _LTR.finditer(line):
-        pieces += [line[at : m.start()][::-1].translate(_MIRROR), m.group(0)]
+        pieces += [line[at : m.start()][::-1].translate(table), m.group(0)]
         at = m.end()
-    pieces.append(line[at:][::-1].translate(_MIRROR))
+    pieces.append(line[at:][::-1].translate(table))
     return "".join(reversed(pieces))
 
 
 def display_to_reading(line: str) -> str:
     """A Hebrew line stored left to right as drawn, put back in reading order."""
     return _turn(line) if HEBREW.search(line) else line
+
+
+# Some PDFs (Word's and Google Docs' among them) store a Hebrew line the other way: the pieces they draw in
+# reading order, but each piece as drawn, so every word's letters, and the punctuation with it, come out
+# backwards ("םכסה לוהינ", ".ז.ת 302593422"). Turning the whole line would fix the letters and reverse the
+# words; each drawn piece is turned on its own instead. What a piece holds differs: Word draws punctuation as
+# pieces of their own, Google Docs with its word; Google Docs also stores brackets as drawn (mirrored), Word
+# as typed — `brackets_mirrored` tells which.
+
+
+@dataclass(frozen=True)
+class Drawn:
+    pieces: list[str]  # each piece of text the page draws, in the order stored
+    left: int = 0  # how often the next Hebrew piece on a line is drawn to the left of the last one
+    right: int = 0  # ... and how often to its right
+
+
+def drawn_pieces(page) -> Drawn:
+    """The pieces a page draws, and which way its Hebrew pieces move along a line.
+
+    Where each piece is drawn tells the two kinds of PDF apart: the order of the text alone cannot, as both
+    store each word's letters backwards. A file that stores its pieces in reading order draws the next one to
+    the left.
+    """
+    pieces: list[str] = []
+    moves = [0, 0]
+    last: list[float] = []
+
+    def visit(text, cm, tm, _font, _size) -> None:
+        if not text or "\n" in text:
+            return
+        pieces.append(text)
+        if not HEBREW.search(text):
+            return
+        x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+        y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+        if last and abs(last[1] - y) < 1:
+            moves[0 if x < last[0] else 1] += 1
+        last[:] = [x, y]
+
+    try:
+        page.extract_text(visitor_text=visit)
+    except Exception:  # noqa: BLE001 — then the text is read as before
+        return Drawn([])
+    return Drawn(pieces, moves[0], moves[1])
+
+
+def pieces_to_reading(text: str, pieces: list[str], mirror: bool) -> str:
+    """A page's text whose pieces are in reading order but each drawn backwards, put back in reading order.
+
+    Each drawn piece is found in the text in turn (pypdf puts only spaces and line breaks between them) and
+    turned around where it stands; lines with no Hebrew are kept as they are.
+    """
+    out, at = [], 0
+    for piece in pieces:
+        found = text.find(piece, at)
+        if found < 0 or text[at:found].strip():
+            continue  # not where expected: left as stored
+        out += [text[at:found], _turn(piece, mirror) if piece.strip() else piece]
+        at = found + len(piece)
+    out.append(text[at:])
+    turned = "".join(out).split("\n")
+    return "\n".join(new if HEBREW.search(old) else old for old, new in zip(text.split("\n"), turned, strict=True))
+
+
+def brackets_mirrored(texts: list[str]) -> bool:
+    """True if, read without mirroring, more lines open a bracket with ")" than with "(": the file stored them
+    as drawn."""
+    score = 0
+    for line in "\n".join(texts).split("\n"):
+        first = re.search(r"[()]", line)
+        if first:
+            score += 1 if first.group(0) == ")" else -1
+    return score > 0
+
+
+def words_drawn_right_to_left(left: int, right: int) -> bool | None:
+    """True for a page (or document) whose Hebrew words are drawn one by one leftwards, None if too few to tell."""
+    if left + right < 3:
+        return None
+    return left > 2 * right
 
 
 # Word saves a comma, dot or dash at the edge of a number in a Hebrew sentence on the number's wrong side:
@@ -71,13 +154,20 @@ _DASH_AFTER_NUMBER = re.compile(r"(?<=[א-ת])([0-9]+)-(?=\s)")
 _DOT_BEFORE_NUMBER = re.compile(r"^\.([0-9][0-9./]*)(?=\s|$)")
 
 
+# An abbreviation's last letter set apart from it ('בע" מ', 'מע " מ' for בע"מ, מע"מ): a lone Hebrew letter is
+# not a word, so the quote mark between belongs to the abbreviation.
+_SPLIT_ABBREVIATION = re.compile(r'(?<=[א-ת])\s*["״]\s+(?=[א-ת](?![א-ת]))')
+_SPACES = re.compile(r"(?<=\S) {2,}(?=\S)")
+
+
 def tidy_hebrew_punctuation(line: str) -> str:
     """Moves punctuation at the edge of a number back to its side in a Hebrew line; other lines are kept."""
     if not HEBREW.search(line):
         return line
     line = _COMMA_BEFORE_NUMBER.sub(r"\1,", line)
     line = _DASH_AFTER_NUMBER.sub(r"-\1", line)
-    return _DOT_BEFORE_NUMBER.sub(r"\1.", line)
+    line = _SPLIT_ABBREVIATION.sub('"', line)
+    return _SPACES.sub(" ", _DOT_BEFORE_NUMBER.sub(r"\1.", line))
 
 
 def stored_in_display_order(text: str) -> bool | None:
@@ -188,8 +278,11 @@ def read_pdf(data: bytes, recognize: Callable[[bytes], str] | None = None) -> Pd
         raise ValueError("no page could be read")
     texts = [t or "" for t in found]
     document = stored_in_display_order("\n".join(t for t in texts if _has_text(t)))
+    drawn = [drawn_pieces(page) if HEBREW.search(text) else Drawn([]) for page, text in zip(pages, texts, strict=True)]
+    by_word = words_drawn_right_to_left(sum(d.left for d in drawn), sum(d.right for d in drawn))
+    kept: list[tuple[str, Drawn | None, bool]] = []  # each page's text, its pieces if turned piece by piece, and whether in display order
     out, recognized, unread = [], 0, 0
-    for page, text, failed in zip(pages, texts, [t is None for t in found], strict=True):
+    for page, text, failed, page_drawn in zip(pages, texts, [t is None for t in found], drawn, strict=True):
         if not _has_text(text):
             images = page_images(page)
             if images and recognize and recognized < MAX_RECOGNIZED_PAGES:
@@ -203,7 +296,21 @@ def read_pdf(data: bytes, recognize: Callable[[bytes], str] | None = None) -> Pd
         flip = stored_in_display_order(text)
         if flip is None:
             flip = document
-        out.append("\n".join(tidy_hebrew_punctuation((display_to_reading(line) if flip else line).strip()) for line in text.split("\n")))
+        word_by_word = words_drawn_right_to_left(page_drawn.left, page_drawn.right)
+        if word_by_word is None:
+            word_by_word = by_word
+        out.append(len(kept))  # filled in below, once the whole document tells how brackets were stored
+        kept.append((text, page_drawn if flip and word_by_word and page_drawn.pieces else None, bool(flip)))
+    by_piece = [(t, d) for t, d, _ in kept if d is not None]
+    mirror = brackets_mirrored([pieces_to_reading(t, d.pieces, False) for t, d in by_piece]) if by_piece else False
+    for i, part in enumerate(out):
+        if isinstance(part, int):
+            text, page_drawn, flip = kept[part]
+            if page_drawn is not None:
+                lines = pieces_to_reading(text, page_drawn.pieces, mirror).split("\n")
+            else:
+                lines = [display_to_reading(line) if flip else line for line in text.split("\n")]
+            out[i] = "\n".join(tidy_hebrew_punctuation(line.strip()) for line in lines)
     return PdfText("\n".join(out), recognized, unread)
 
 

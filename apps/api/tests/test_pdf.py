@@ -1,13 +1,16 @@
 """Reading PDF files: Hebrew stored in reading order or in display order, scanned and protected files, and the
 API. The PDF files are built here with invented text (tests/pdf_maker.py); none is committed."""
 
+import base64
+
 import pytest
 
+from app.core.contracts import extract_agreement
 from app.core.documents import DocumentError, read_document, read_document_text
 from app.core.pdf import display_to_reading, stored_in_display_order, tidy_hebrew_punctuation
 from app.db.models import Role
 from tests.pdf_maker import make_pdf
-from tests.test_contracts import LEASE_LABELED
+from tests.test_contracts import LEASE_LABELED, SCREENS
 
 LINES = [
     "הסכם שכירות",
@@ -57,11 +60,19 @@ def test_final_letters_tell_the_order():
     assert stored_in_display_order("12345 abc") is None
 
 
-@pytest.mark.parametrize("visual", [False, True], ids=["reading order", "display order"])
-def test_a_hebrew_pdf_reads_the_same_whichever_order_it_stores(visual):
+# The three ways the files seen store a Hebrew line (tests/pdf_maker.py).
+STORED = pytest.mark.parametrize(
+    "stored",
+    [{}, {"visual": True}, {"by_word": True}],
+    ids=["reading order", "display order", "word by word"],
+)
+
+
+@STORED
+def test_a_hebrew_pdf_reads_the_same_whichever_order_it_stores(stored):
     # Reading order also proves pypdf's own reordering is switched off (app/core/pdf.py): with it on, every
     # Hebrew line of this file comes out backwards.
-    text = read_document(make_pdf([LINES, ["עמוד שני: השוכרים"]], visual=visual), "lease.pdf")
+    text = read_document(make_pdf([LINES, ["עמוד שני: השוכרים"]], **stored), "lease.pdf")
     assert text.split("\n") == [*LINES, "עמוד שני: השוכרים"]
 
 
@@ -86,13 +97,13 @@ def test_a_damaged_pdf_is_unreadable():
         assert e.value.problem == "unreadable"
 
 
-def _lease_pdf(visual: bool) -> bytes:
-    return make_pdf([LEASE_LABELED.replace("#", "").replace("\n ", "\n").strip().split("\n")], visual=visual)
+def _lease_pdf(stored: dict) -> bytes:
+    return make_pdf([LEASE_LABELED.replace("#", "").replace("\n ", "\n").strip().split("\n")], **stored)
 
 
-@pytest.mark.parametrize("visual", [False, True], ids=["reading order", "display order"])
-def test_reads_a_lease_sent_as_a_pdf(demo, visual):
-    r = demo.client.post("/api/contracts/read", params={"fileName": "lease.pdf", "kind": "lease"}, content=_lease_pdf(visual))
+@STORED
+def test_reads_a_lease_sent_as_a_pdf(demo, stored):
+    r = demo.client.post("/api/contracts/read", params={"fileName": "lease.pdf", "kind": "lease"}, content=_lease_pdf(stored))
     assert r.status_code == 200, r.text
     x = r.json()["lease"]
     assert [t["name"]["value"] for t in x["tenants"]] == ["נועה לוי", "אורי לוי"]
@@ -140,3 +151,33 @@ def test_the_check_command_never_prints_the_text(tmp_path, capsys):
     for line in [*LINES, "עמוד שני: השוכרים"]:
         for word in line.split():
             assert len(word) < 3 or word not in printed
+
+
+
+def _values(extract: dict) -> tuple:
+    """What was read, without the lines it was read from (which may differ in spaces and invisible marks)."""
+    def values(section: dict) -> dict:
+        return {k: v["value"] for k, v in section.items()}
+
+    return values(extract["customer"]), values(extract["terms"]), extract["properties"]
+
+
+@STORED
+@pytest.mark.parametrize(
+    "name", ["israeli_layout", "pdf_layout", "free_text", "co_owners", "owner_first", "ag1_he", "ag2_he", "ag3_he", "ag4_he"]
+)
+def test_an_agreement_reads_the_same_from_a_pdf_as_from_a_word_file(name, stored, request):
+    # The same agreement as a Word file (or the text one gives) and as a PDF saved each way: what is read
+    # must not depend on the file's format.
+    if name == "ag3_he" and stored.get("visual"):
+        # A line drawn left to right as "Rothschild Blvd, Tel Aviv 12" was typed either so or as "12 Rothschild
+        # Blvd, Tel Aviv": the drawing cannot tell, and the reader takes the first.
+        request.applymarker(pytest.mark.xfail(reason="a number before a Latin address, drawn left to right", strict=True))
+    if name in SCREENS["words"]:
+        text = read_document(base64.b64decode(SCREENS["words"][name]["base64"]), "agreement.docx")
+    else:
+        text = SCREENS["extracts"][name]["text"]
+    lines = [line for line in text.split("\n") if line.strip()]
+    from_pdf = read_document(make_pdf([lines], **stored), "agreement.pdf")
+    own = SCREENS["own"]
+    assert _values(extract_agreement(from_pdf, own)) == _values(extract_agreement(text, own))
