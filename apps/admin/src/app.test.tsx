@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { writeDocx } from "@/data/docx";
 import { toBlocks } from "@/data/templates";
+import * as db from "@/data/sample";
 import { renderApp } from "@/test/utils";
 
 const PAGES = [
@@ -337,6 +338,18 @@ describe("deleting", () => {
     await user.click(screen.getAllByRole("button", { name: "Delete" })[1]);
     await waitFor(() => expect(rows()).toBe(before - 1));
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Delete this lease?"));
+    vi.restoreAllMocks();
+  });
+  it("deletes a management agreement and goes back to the list", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    const { id, number } = db.agreements[0];
+    renderApp(`/agreements/${id}`);
+    const header = (await screen.findByRole("heading", { level: 1, name: new RegExp(`#${number}$`) })).closest("div")!.parentElement!;
+    await user.click(within(header).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Management agreements" })).toBeInTheDocument();
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("Delete this management agreement?"));
+    expect(db.agreements.some((a) => a.id === id)).toBe(false);
     vi.restoreAllMocks();
   });
 });

@@ -424,4 +424,21 @@ describe("deleting records made by mistake", () => {
       expect(db.ownerships.some((o) => o.propertyId === free.id)).toBe(false);
     }
   });
+  it("removes an agreement, then its customer, who takes their ownerships; the properties stay", async () => {
+    // A customer made by an import: an agreement and an ownership, nothing else.
+    const customerId = "c-imported";
+    db.customers.push({ ...db.customers[0], id: customerId });
+    db.ownerships.push({ ...db.ownerships[0], id: "o-imported", customerId });
+    db.agreements.push({ ...db.agreements[0], id: "ag-imported", customerId });
+    const agreement = { id: "ag-imported" };
+    const owned = db.ownerships.filter((o) => o.customerId === customerId).map((o) => o.propertyId);
+    await expect(api.deleteCustomer(customerId)).rejects.toMatchObject({ usedBy: ["management_agreements"] });
+
+    for (const a of db.agreements.filter((x) => x.customerId === customerId)) await api.deleteAgreement(a.id);
+    expect(db.agreements.some((a) => a.id === agreement.id)).toBe(false);
+    await api.deleteCustomer(customerId);
+    expect(db.customers.some((c) => c.id === customerId)).toBe(false);
+    expect(db.ownerships.some((o) => o.customerId === customerId)).toBe(false);
+    for (const pid of owned) expect(db.properties.some((p) => p.id === pid)).toBe(true);
+  });
 });

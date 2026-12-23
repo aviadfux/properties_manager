@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app import views
 from app.auth.deps import Ctx, require
-from app.db.models import Customer
+from app.db.models import Customer, Ownership
 from app.numbering import next_number
 from app.permissions import Permission
 from app.routers.common import apply, changes, delete_unused, get_or_404, record
@@ -71,8 +71,11 @@ def update_customer(customer_id: uuid.UUID, body: CustomerUpdate, ctx: Ctx = Dep
 
 @router.delete("/{customer_id}", status_code=204)
 def delete_customer(customer_id: uuid.UUID, ctx: Ctx = Depends(require(Permission.customers_write))) -> None:
-    """Only a customer nothing refers to (no properties, agreements, issues or payment requests)."""
-    delete_unused(ctx, get_or_404(ctx, Customer, customer_id), "customer")
+    """Only a customer without agreements, issues, payment requests or sent messages.
+
+    Their ownerships go with them, as a property's do: the properties stay, without this owner.
+    """
+    delete_unused(ctx, get_or_404(ctx, Customer, customer_id), "customer", along=((Ownership.customer_id, "ownership"),))
 
 
 @router.post("/{customer_id}/reveal-tax-id")

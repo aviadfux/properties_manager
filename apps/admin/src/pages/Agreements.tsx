@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { SensitiveValue } from "@/components/Sensitive";
 import { Badge, Card, Empty, EntityLink, Fields, Loaded, PageHeader, Table, Td, type Tone } from "@/components/ui";
 import { ActionError } from "@/components/form";
+import { DeleteButton } from "@/components/DeleteButton";
 import { extractAgreement, normalizePhone, splitAddress, type AgreementExtract, type Found } from "@/data/agreements";
 import { compareWithRecord, hasErrors, type Check } from "@/data/checks";
 import { DocumentError, readDocumentFile, type DocumentProblem, type FileText } from "@/data/documents";
@@ -14,6 +15,7 @@ import {
   checkNewAgreement,
   CheckError,
   createAgreement,
+  deleteAgreement,
   describeFee,
   getAgreementRecord,
   findCustomerMatches,
@@ -231,6 +233,7 @@ export function AgreementDetail() {
   const query = useQuery({ queryKey: ["agreement", id], queryFn: () => getAgreement(id) });
   const sign = useMutation({ mutationFn: () => markAgreementSigned(id), onSuccess: () => client.invalidateQueries() });
   const fee = useFee();
+  const navigate = useNavigate();
   const notice = (location.state as { notice?: string } | null)?.notice;
 
   return (
@@ -241,11 +244,20 @@ export function AgreementDetail() {
             title={`${t.agreements.title} #${a.number}`}
             intro={a.customer.name}
             actions={
-              a.status === "draft" && (
-                <button type="button" className={primary} disabled={sign.isPending} onClick={() => sign.mutate()}>
-                  {t.agreements.markSigned}
-                </button>
-              )
+              <div className="flex flex-wrap items-start gap-2">
+                {a.status === "draft" && (
+                  <button type="button" className={primary} disabled={sign.isPending} onClick={() => sign.mutate()}>
+                    {t.agreements.markSigned}
+                  </button>
+                )}
+                <DeleteButton
+                  label={t.deleting.delete}
+                  busyLabel={t.deleting.deleting}
+                  confirm={t.deleting.confirm.agreement}
+                  onDelete={() => deleteAgreement(a.id)}
+                  onDone={() => navigate("/agreements", { replace: true })}
+                />
+              </div>
             }
           />
           {notice && (

@@ -32,7 +32,6 @@ def test_a_wrong_import_is_removed_lease_first(make_org, make_person):
     refused = client.delete(f"/api/tenants/{tenant['id']}")
     assert refused.status_code == 409 and refused.json() == {"detail": {"code": "in_use", "used_by": ["leases"]}}
     assert client.delete(f"/api/properties/{prop['id']}").json()["detail"]["used_by"] == ["leases"]
-    assert client.delete(f"/api/customers/{customer['id']}").json()["detail"]["used_by"] == ["ownerships"]
 
     assert client.delete(f"/api/leases/{lease['id']}").status_code == 204
     assert client.delete(f"/api/tenants/{tenant['id']}").status_code == 204
@@ -55,6 +54,14 @@ def test_an_ownership_alone_can_be_removed(make_org, make_person):
     assert client.delete(f"/api/customers/{customer['id']}").status_code == 204
 
 
+def test_a_customer_takes_their_ownerships_and_the_property_stays(make_org, make_person):
+    client = make_person(make_org()).sign_in()
+    customer, prop, _, ownership, _ = _setup(client)
+    assert client.delete(f"/api/customers/{customer['id']}").status_code == 204
+    assert client.get(f"/api/properties/{prop['id']}").json()["property"]["owners"] == []
+    assert _actions(ownership["id"]) == ["ownership.create", "ownership.delete"]
+
+
 def test_a_building_with_units_stays(make_org, make_person):
     client = make_person(make_org()).sign_in()
     building = client.post("/api/properties", json={**PROPERTY, "kind": "building", "unit": None}).json()
@@ -65,7 +72,7 @@ def test_a_building_with_units_stays(make_org, make_person):
 def test_history_keeps_demo_records(demo):
     # A customer with agreements, issues and payment requests is made inactive, not deleted.
     used = demo.client.delete(f"/api/customers/{demo.id('c1')}").json()["detail"]["used_by"]
-    assert {"ownerships", "issues", "management_agreements", "payment_requests"} <= set(used)
+    assert {"issues", "management_agreements", "payment_requests"} <= set(used) and "ownerships" not in used
     assert demo.client.get(f"/api/customers/{demo.id('c1')}").status_code == 200
 
 
@@ -88,3 +95,33 @@ def test_roles_and_organizations(make_org, make_person):
     other = make_person(make_org()).sign_in()
     assert other.delete(f"/api/leases/{lease['id']}").status_code == 404
     assert other.delete(f"/api/customers/{customer['id']}").status_code == 404
+
+
+AGREEMENT = {"startDate": "2026-01-01", "feeModel": "fixed", "feeMinor": 50_000, "plusVat": True, "billingFrequency": "monthly", "language": "he"}
+
+
+def test_an_agreement_made_by_mistake_is_removed_and_frees_its_customer(make_org, make_person):
+    client = make_person(make_org()).sign_in()
+    customer, prop, *_ = _setup(client)
+    made = client.post("/api/agreements", json={**AGREEMENT, "customerId": customer["id"], "propertyIds": [prop["id"]]})
+    assert made.status_code == 201, made.text
+    agreement = made.json()
+
+    # The agreement keeps the customer and the property.
+    assert "management_agreements" in client.delete(f"/api/customers/{customer['id']}").json()["detail"]["used_by"]
+    assert "agreement_properties" in client.delete(f"/api/properties/{prop['id']}").json()["detail"]["used_by"]
+
+    assert client.delete(f"/api/agreements/{agreement['id']}").status_code == 204
+    assert client.get(f"/api/agreements/{agreement['id']}").status_code == 404
+    assert client.get("/api/agreements").json() == []
+    assert client.get(f"/api/properties/{prop['id']}").status_code == 200  # the property stays
+    assert _actions(agreement["id"])[-1] == "agreement.delete"
+    assert client.delete(f"/api/customers/{customer['id']}").status_code == 204
+
+
+def test_only_the_managing_director_deletes_agreements(demo, make_org, make_person):
+    agreement = demo.get("/api/agreements")[0]
+    for role in (Role.operations, Role.finance, Role.accountant):
+        assert make_person(demo.organization_id, role).sign_in().delete(f"/api/agreements/{agreement['id']}").status_code == 403
+    assert make_person(make_org()).sign_in().delete(f"/api/agreements/{agreement['id']}").status_code == 404
+    assert demo.client.delete(f"/api/agreements/{agreement['id']}").status_code == 204

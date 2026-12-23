@@ -772,12 +772,14 @@ export const en: Dictionary = {
     delete: "Delete",
     deleting: "Deleting…",
     confirm: {
-      customer: "Delete this customer? Only a customer created by mistake, with no properties, agreements, issues or payment requests, can be deleted.",
+      customer: "Delete this customer? Only a customer created by mistake, with no agreements, issues or payment requests, can be deleted. Their properties stay, without this owner.",
       property: "Delete this property? Only a property created by mistake, with no parts, leases, issues, agreements or payment requests, can be deleted. Its link to the owners is deleted with it.",
       tenant: "Delete this tenant? Only a tenant without leases can be deleted.",
       lease: "Delete this lease? A lease that really ended keeps its end date; delete only a lease entered by mistake.",
+      agreement: "Delete this management agreement? Delete only an agreement entered or imported by mistake; one that really ended keeps its end date. The customer and the properties stay.",
     },
-    inUse: (what: string) => `Not deleted: the record is still in use (${what}). A customer who left is marked inactive instead.`,
+    inUse: (what: string) =>
+      `Not deleted: the record is still in use (${what}). If those were also entered by mistake, delete them first. A customer who left is marked inactive instead.`,
     usedBy: {
       properties: "parts of the property",
       ownerships: "property ownerships",

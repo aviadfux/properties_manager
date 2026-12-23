@@ -1,14 +1,13 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
 
 from app import views
 from app.auth.deps import Ctx, require
 from app.db.models import Ownership, Property
 from app.numbering import next_number
 from app.permissions import Permission
-from app.routers.common import apply, changes, get_or_404, record, used_by
+from app.routers.common import apply, changes, delete_unused, get_or_404, record
 from app.schemas import PropertyDetail, PropertyIn, PropertyOut, PropertyRow, PropertyUpdate
 
 router = APIRouter(prefix="/api/properties", tags=["properties"])
@@ -63,14 +62,4 @@ def delete_property(property_id: uuid.UUID, ctx: Ctx = Depends(require(Permissio
 
     Its ownerships go with it: without the property they say nothing.
     """
-    prop = get_or_404(ctx, Property, property_id)
-    blocking = used_by(ctx, "properties", prop.id, ignore=frozenset({"ownerships"}))
-    if blocking:
-        raise HTTPException(409, {"code": "in_use", "used_by": blocking})
-    for ownership in ctx.db.scalars(select(Ownership).where(Ownership.property_id == prop.id)):
-        ctx.db.delete(ownership)
-        record(ctx, "ownership.delete", "ownership", ownership.id)
-    ctx.db.flush()
-    ctx.db.delete(prop)
-    ctx.db.flush()
-    record(ctx, "property.delete", "property", prop.id)
+    delete_unused(ctx, get_or_404(ctx, Property, property_id), "property", along=((Ownership.property_id, "ownership"),))

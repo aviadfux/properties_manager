@@ -78,15 +78,31 @@ def used_by(ctx: Ctx, table: str, row_id: uuid.UUID, ignore: frozenset[str] = fr
     return found
 
 
-def delete_unused(ctx: Ctx, row: Any, entity_type: str, ignore: frozenset[str] = frozenset()) -> None:
+def delete_unused(
+    ctx: Ctx,
+    row: Any,
+    entity_type: str,
+    ignore: frozenset[str] = frozenset(),
+    along: tuple[tuple[Any, str | None], ...] = (),
+) -> None:
     """Deletes a record only when nothing points to it; otherwise 409 with what still uses it.
 
     For records made by mistake. A record with history (leases, issues, payments…) stays: a customer
     is made inactive, a lease or an ownership ends by its date. The audit log keeps that it was deleted.
+
+    `along`: (column, audit entity type) of rows that say nothing without this record, so they are
+    deleted with it rather than blocking it (a property's or customer's ownerships, an agreement's
+    property list). With an entity type, each one's deletion is written to the audit log too.
     """
-    blocking = used_by(ctx, row.__tablename__, row.id, ignore)
+    blocking = used_by(ctx, row.__tablename__, row.id, ignore | {column.class_.__tablename__ for column, _ in along})
     if blocking:
         raise HTTPException(409, {"code": "in_use", "used_by": blocking})
+    for column, kind in along:
+        for other in ctx.db.scalars(select(column.class_).where(column == row.id)):
+            ctx.db.delete(other)
+            if kind:
+                record(ctx, f"{kind}.delete", kind, other.id)
+    ctx.db.flush()
     ctx.db.delete(row)
     ctx.db.flush()
     record(ctx, f"{entity_type}.delete", entity_type, row.id)
